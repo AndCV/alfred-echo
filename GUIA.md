@@ -75,6 +75,7 @@ En la pestaña **Test**, cambia *Off* a **Development**.
 | ejecuta el atajo | "ejecuta el atajo Buenos días" |
 | música | "música reproducir", "música pausar", "música siguiente", "música anterior" |
 | apaga | "apaga la pantalla" |
+| pon en reposo | "pon en reposo la mac" (apaga la pantalla y Alfred se desconecta solo) |
 | delega | "delega a Codex preparar un informe sobre energía solar" |
 | cómo va | "cómo va la tarea" |
 | continuar | cuando diga que sigue trabajando |

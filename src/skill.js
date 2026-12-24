@@ -72,6 +72,8 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
   const decir = (h, texto, repregunta = '¿Sigue ahí?') =>
     h.responseBuilder.speak(conVoz(paraVoz(texto === 'Listo.' ? alAzar(LISTOS) : texto)))
       .reprompt(conVoz(`${SILENCIO}${repregunta}`)).getResponse();
+  const despedir = (h, texto) =>
+    h.responseBuilder.speak(conVoz(paraVoz(texto))).withShouldEndSession(true).getResponse();
   const tipo = (h) => Alexa.getRequestType(h.requestEnvelope);
   const esIntent = (h, ...nombres) =>
     tipo(h) === 'IntentRequest' && nombres.includes(Alexa.getIntentName(h.requestEnvelope));
@@ -93,6 +95,7 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
       console.error(resultado.e.message);
       return decir(h, 'No pude completar eso. Revisa el registro en la Mac.');
     }
+    if ((await tarea.datos).fin) return despedir(h, resultado.r);
     return decir(h, resultado.r);
   }
 
@@ -148,6 +151,10 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
     }
     if (d.accion === 'musica') return mac.musica(d.titulo);
     if (d.accion === 'apagar_pantalla') return mac.apagarPantalla();
+    if (d.accion === 'reposo') {
+      await mac.apagarPantalla();
+      return 'Listo. Hasta luego.';
+    }
     if (d.accion === 'estado_tarea') return mac.estadoTarea();
     if (d.accion === 'agenda' && valida(d.inicio) && valida(d.fin)) {
       return leerAgenda(await mac.agenda(d.inicio, d.fin));
@@ -200,7 +207,8 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
         memoria.anotar(texto, frase);
         attrs.historial = [...historial, { quien: 'Persona', texto }, { quien: 'Alfred', texto: frase }]
           .slice(-MAX_TURNOS * 2);
-        return { frase, attrs };
+        // Con la Mac en reposo no queda nada que conversar: se cierra la sesión.
+        return { frase, attrs, fin: decision.accion === 'reposo' };
       });
       return conLimite(h, guardar(h, tarea));
     },
@@ -290,7 +298,7 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
     const dicho = Alexa.getSlotValue(h.requestEnvelope, 'texto') ?? Alexa.getSlotValue(h.requestEnvelope, 'frase');
     return dicho !== undefined && dicho !== null && esDespedida(VERBOS[nombre] + sinNombre(dicho));
   }
-  const adios = (h) => h.responseBuilder.speak(conVoz('Hasta luego.')).withShouldEndSession(true).getResponse();
+  const adios = (h) => despedir(h, 'Hasta luego.');
   const salir = manejador(
     (h) => esIntent(h, 'AMAZON.StopIntent', 'AMAZON.CancelIntent') || pideSalir(h),
     adios,

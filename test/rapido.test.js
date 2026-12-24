@@ -52,3 +52,13 @@ test('distingue cerrar todo de cerrar una app', async () => {
   }
   assert.equal(await rapido('cierra todas las aplicaciones menos safari', hay), null);
 });
+
+test('reconoce el reposo sin confundirlo con otras frases', async () => {
+  const nada = async () => null;
+  for (const t of ['pon en reposo la mac', 'Pon la Mac en reposo', 'puedes poner la macbook en reposo', 'ponla en reposo', 'En la Mac: pon en reposo', 'duerme la mac']) {
+    assert.deepEqual(await rapido(t, nada), { accion: 'reposo' }, t);
+  }
+  for (const t of ['no pongas la mac en reposo', 'pon la mac en reposo en diez minutos', 'cómo pongo la mac en reposo']) {
+    assert.equal(await rapido(t, nada), null, t);
+  }
+});

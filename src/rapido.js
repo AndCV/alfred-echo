@@ -10,6 +10,9 @@ const LUGAR = /^(?:en|dentro de) (?:la |el |mi )?(?:terminal|consola|visual|vsco
 const PRESENTE = /^(?:alfred|(?:sí )?(?:aquí|acá) (?:estoy|sigo))$/;
 const PANTALLA = /^(?:me )?(?:puedes |podés |puede )?(?:mira|mirar|ve|ver|dime|decirme|léeme|leerme|describe|describir|qué)(?=\s).*\b(?:ves|hay|estamos viendo|estoy viendo|dice|aparece|sale)\b.*\bpantalla\b/;
 
+const MAC = '(?:la |el |mi )?(?:mac|macbook|computadora|compu|laptop)';
+const REPOSO = new RegExp(`^(?:en la mac:? )?(?:me )?(?:puedes |puede |podés )?(?:(?:pon|poner|ponga|poné) (?:${MAC} (?:en reposo|a dormir)|(?:en reposo|a dormir)(?: a)?(?: ${MAC})?)|(?:ponla|ponerla|póngala) (?:en reposo|a dormir)|(?:duerme|dormir|suspende|suspender) (?:a )?${MAC})(?: por favor)?$`);
+
 export async function rapido(texto, buscar = buscarApp) {
   // Dictado: se respeta lo que se dijo, sin pasar por Claude.
   const dictado = texto.trim().match(/^(?:escribe|escribir|teclea|dicta)\s+(.+)$/i);
@@ -31,6 +34,7 @@ export async function rapido(texto, buscar = buscarApp) {
   if ((m = t.match(/^(?:controla la música |música )?(reproducir|pausar|siguiente|anterior)(?: la música| canción)?$/))) {
     return { accion: 'musica', titulo: m[1] };
   }
+  if (REPOSO.test(t)) return { accion: 'reposo' };
   if (/^apaga (la )?pantalla$/.test(t)) return { accion: 'apagar_pantalla' };
   if ((m = t.match(/^(?:en la mac )?(?:pon |sube |baja )?(?:el )?volumen (?:de la mac )?(?:en |al |a )?(\d{1,3})$/))) {
     return { accion: 'volumen', nivel: Number(m[1]) };
