@@ -17,7 +17,12 @@ async function rayMac(...args) {
   const salida = join(dir, 'salida');
   const error = join(dir, 'error');
   try {
-    await correr('open', ['-n', '-W', '-g', '--stdout', salida, '--stderr', error, APP, '--args', ...args], { timeout: 90_000 });
+    await correr('open', ['-n', '-W', '-g', '--stdout', salida, '--stderr', error, APP, '--args', ...args], { timeout: 90_000 })
+      .catch((e) => {
+        // Si la app termina antes de que "open" empiece a esperarla, "open" falla aunque todo salió bien.
+        // No se reintenta: se repetiría el clic o el texto.
+        if (!/kevent\(\) failed: No such process/.test(e.message)) throw e;
+      });
     const fallo = await readFile(error, 'utf8');
     if (fallo.trim()) throw new Error(fallo.trim());
     return await readFile(salida, 'utf8');
@@ -33,6 +38,8 @@ end run`;
 const html = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 const CARPETAS = ['/Applications', '/Applications/Utilities', '/System/Applications', '/System/Applications/Utilities', join(homedir(), 'Applications')];
+// macOS lo guarda aparte de las demás apps.
+const FINDER = { nombre: 'Finder', ruta: '/System/Library/CoreServices/Finder.app' };
 // Cerrarlas apagaría a Ray o a su túnel.
 const NO_CERRAR = ['tailscale', 'terminal', 'claude', 'finder'];
 const normal = (t) => t.normalize('NFD').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
@@ -41,7 +48,7 @@ const APODOS = { vscode: 'visualstudiocode', vsc: 'visualstudiocode', visualstud
 
 // Solo se aceptan aplicaciones instaladas; lo dictado nunca llega a una terminal.
 export async function buscarApp(nombre, carpetas = CARPETAS) {
-  const apps = [];
+  const apps = [FINDER];
   for (const carpeta of carpetas) {
     const archivos = await readdir(carpeta).catch(() => []);
     for (const a of archivos) if (a.endsWith('.app')) apps.push({ nombre: a.slice(0, -4), ruta: join(carpeta, a) });

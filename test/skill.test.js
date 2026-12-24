@@ -154,3 +154,55 @@ test('la repregunta espera sin pasar de los 10 s de silencio que admite Alexa', 
   assert.equal(r.response.reprompt.outputSpeech.ssml.match(/<break time="10s"\/>/g).length, 1);
   assert.equal(r.response.shouldEndSession, false);
 });
+
+test('si Alexa adivina "salir" se pregunta, y solo se va con un sí', async () => {
+  const { enviar } = montar(async () => ({ accion: 'ninguna', respuesta: 'Aquí sigo.' }));
+  assert.match(await enviar('SalirIntent'), /¿Quiere que me vaya\?/);
+  assert.match(await enviar('PreguntaIntent', 'alfred cuéntame un chiste'), /Aquí sigo/);
+  await enviar('SalirIntent');
+  assert.match(await enviar('AMAZON.YesIntent'), /Hasta luego/);
+});
+
+test('quita el nombre del principio antes de interpretar el pedido', async () => {
+  let visto;
+  const { enviar } = montar(async (t) => { visto = t; return { accion: 'ninguna', respuesta: 'Sí.' }; });
+  await enviar('PreguntaIntent', 'alfred qué hora es');
+  assert.equal(visto, 'qué hora es');
+});
+
+test('un "sí" sin nada por confirmar sigue la conversación', async () => {
+  const vistos = [];
+  const { enviar } = montar(async (t) => { vistos.push(t); return { accion: 'ninguna', respuesta: '¿Quiere otro?' }; });
+  assert.match(await enviar('AMAZON.YesIntent'), /lo escucho/);
+  await enviar('PreguntaIntent', 'un chiste');
+  assert.match(await enviar('AMAZON.YesIntent'), /¿Quiere otro\?/);
+  assert.deepEqual(vistos, ['un chiste', 'Sí']);
+});
+
+test('una respuesta lenta también se recoge diciendo "continuar" como frase o "sí"', async () => {
+  for (const [intento, frase] of [['PreguntaIntent', 'continuar'], ['AMAZON.YesIntent']]) {
+    let veces = 0;
+    const { enviar } = montar(() => { veces += 1; return new Promise((r) => setTimeout(() => r({ accion: 'ninguna', respuesta: 'Ya está.' }), 60)); }, { limiteMs: 20 });
+    assert.match(await enviar('PreguntaIntent', 'algo largo'), /diga continuar/);
+    await new Promise((r) => setTimeout(r, 80));
+    assert.match(await enviar(intento, frase), /Ya está\./);
+    assert.equal(veces, 1);
+  }
+});
+
+test('"cancela" con algo pendiente cancela eso sin salir', async () => {
+  const { enviar, hechos } = montar(async () => evento);
+  await enviar('AgendarIntent', 'dentista');
+  assert.match(await enviar('AMAZON.CancelIntent'), /Cancelado/);
+  assert.match(await enviar('AMAZON.CancelIntent'), /Hasta luego/);
+  assert.equal(hechos.length, 0);
+});
+
+test('no repite el verbo si la frase ya lo trae', async () => {
+  let visto;
+  const { enviar } = montar(async (t) => { visto = t; return { accion: 'ninguna', respuesta: 'Sí.' }; });
+  await enviar('AbrirIntent', 'puedes abrir google chrome');
+  assert.equal(visto, 'puedes abrir google chrome');
+  await enviar('AbrirIntent', 'google chrome');
+  assert.equal(visto, 'Abre google chrome');
+});

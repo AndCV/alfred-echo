@@ -30,3 +30,18 @@ test('la memoria se conserva entre reinicios', () => {
 test('el dictado conserva el texto tal cual', async () => {
   assert.deepEqual(await rapido('Escribe Hola Ana, llego a las 5', hay), { accion: 'escribir', titulo: 'Hola Ana, llego a las 5' });
 });
+
+test('distingue dónde escribir de qué escribir, y reconoce la pantalla', async () => {
+  assert.equal(await rapido('escribe en la terminal de visual estudio', hay), null);
+  assert.equal(await rapido('escribe hola en la terminal', hay), null);
+  assert.deepEqual(await rapido('escribe hola a todos', hay), { accion: 'escribir', titulo: 'hola a todos' });
+  for (const t of ['puedes decirme qué estamos viendo en la pantalla', 'mira lo que hay en la pantalla de la macbook', 'qué ves en mi pantalla']) {
+    assert.deepEqual(await rapido(t, hay), { accion: 'ver_pantalla' }, t);
+  }
+  assert.deepEqual(await rapido('apaga la pantalla', hay), { accion: 'apagar_pantalla' });
+});
+
+test('encuentra el Finder y entiende "puedes abrir"', async () => {
+  assert.deepEqual(await rapido('puedes abrir el finder'), { accion: 'abrir_app', titulo: 'finder' });
+  assert.deepEqual(await rapido('puedes cerrar el navegador', hay), { accion: 'cerrar_app', titulo: 'Safari' });
+});

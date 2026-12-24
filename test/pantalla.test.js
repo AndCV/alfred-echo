@@ -4,8 +4,8 @@ import { crearSkill, esDespedida } from '../src/skill.js';
 import { buscarElemento } from '../src/mac.js';
 
 test('reconoce las despedidas sin confundirlas con otras órdenes', () => {
-  for (const t of ['apágate', 'salte de alfred', 'Desconéctate de Alfred', 'apaga alfred', 'cierra alfred']) assert.ok(esDespedida(t), t);
-  for (const t of ['apaga la pantalla', 'cierra safari', 'apaga', 'sal']) assert.ok(!esDespedida(t), t);
+  for (const t of ['apágate', 'salte de alfred', 'Desconéctate de Alfred', 'apaga alfred', 'cierra alfred', 'sal', 'salir', 'alfred salte', 'para', 'alfred apáguese', 'eso es todo']) assert.ok(esDespedida(t), t);
+  for (const t of ['apaga la pantalla', 'cierra safari', 'apaga', 'cierra', 'sal de safari', 'para la música', 'para qué sirve esto', 'termina el correo']) assert.ok(!esDespedida(t), t);
 });
 
 test('elige el elemento más parecido', () => {

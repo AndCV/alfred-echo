@@ -21,6 +21,9 @@ const VERBOS = {
   LibreIntent: '',
   EscribirIntent: 'Escribe ',
 };
+const NO_ENTENDI = 'No le entendí bien. ¿Me lo repite?';
+// Con una respuesta en camino, cualquiera de estas frases la recoge.
+const CONTINUA = /^(?:continuar|contin[uú]a|sigue|ya(?: está)?|listo|dime|dígame|qué pasó|y entonces|sí)$/i;
 const MAX_TURNOS = 6;
 // Alarga la espera antes de cerrar. Alexa no admite más de 10 s de silencio, ni sumando pausas seguidas:
 // si se pasa, rechaza toda la respuesta.
@@ -33,10 +36,13 @@ const SALUDOS = ['A la orden. ¿Qué se le ofrece ahora?', 'Aquí estoy, como si
 const alAzar = (lista) => lista[Math.floor(Math.random() * lista.length)];
 
 // "apágate", "salte de alfred", "cierra alfred"... terminan la conversación.
-const SALIR = /^(?:apágate|apaga|salte|sal|salir|desconéctate|desconecta|desconectar|cierra|ciérrate|adiós|hasta luego)(?: (?:de |a )?alfred)?$/;
-const ESPERA_OBJETO = ['apaga', 'cierra', 'sal', 'salir', 'desconecta', 'desconectar'];
+const SALIR = /^(?:para|párate|detente|basta|termina|vete|váyase|chao|apáguese|sálgase|desconéctese|ciérrese|eso es todo|apágate|apaga|salte|sal|salir|desconéctate|desconecta|desconectar|cierra|ciérrate|adiós|hasta luego)(?: (?:de |a )?alfred)?$/;
+const ESPERA_OBJETO = ['apaga', 'cierra']; // a secas les falta decir qué
+// Dentro de la sesión sobra llamarlo por su nombre.
+const sinNombre = (t) => String(t).replace(/^\s*(?:oye )?alfred[,\s]+/i, '');
+
 export function esDespedida(dicho) {
-  const t = String(dicho ?? '').toLowerCase().replace(/[.,!¡]/g, '').trim();
+  const t = sinNombre(String(dicho ?? '').toLowerCase().replace(/[.,!¡]/g, '')).trim();
   return SALIR.test(t) && !ESPERA_OBJETO.includes(t);
 }
 
@@ -63,9 +69,9 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
 
   // Voces de Amazon Polly en español: Miguel, Lupe, Penelope, Mia, Enrique, Lucia, Conchita.
   const conVoz = (t) => (voz ? `<voice name="${voz}">${t}</voice>` : t);
-  const decir = (h, texto) =>
+  const decir = (h, texto, repregunta = '¿Sigue ahí?') =>
     h.responseBuilder.speak(conVoz(paraVoz(texto === 'Listo.' ? alAzar(LISTOS) : texto)))
-      .reprompt(conVoz(`${SILENCIO}¿Sigue ahí?`)).getResponse();
+      .reprompt(conVoz(`${SILENCIO}${repregunta}`)).getResponse();
   const tipo = (h) => Alexa.getRequestType(h.requestEnvelope);
   const esIntent = (h, ...nombres) =>
     tipo(h) === 'IntentRequest' && nombres.includes(Alexa.getIntentName(h.requestEnvelope));
@@ -80,7 +86,7 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
     clearTimeout(reloj);
     if (!resultado) {
       lentas.set(sesion(h), tarea);
-      return decir(h, 'Sigo trabajando en eso. Di continuar en unos segundos.');
+      return decir(h, 'Estoy en eso. En unos segundos diga continuar.', 'Ya casi. Diga continuar y se lo cuento.');
     }
     lentas.delete(sesion(h));
     if (resultado.e) {
@@ -165,12 +171,19 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
     return d.respuesta;
   }
 
+  const dichoEn = (h) => Alexa.getSlotValue(h.requestEnvelope, 'texto') ?? Alexa.getSlotValue(h.requestEnvelope, 'frase');
+  // Un "sí" o "no" sin nada por confirmar contesta a lo último que preguntó Alfred: también va a Claude.
+  const SUELTAS = { 'AMAZON.YesIntent': 'Sí', 'AMAZON.NoIntent': 'No' };
   const consulta = manejador(
-    (h) => esIntent(h, ...Object.keys(VERBOS)),
+    (h) => esIntent(h, ...Object.keys(VERBOS), ...Object.keys(SUELTAS)),
     (h) => {
-      const dicho = Alexa.getSlotValue(h.requestEnvelope, 'texto') ?? Alexa.getSlotValue(h.requestEnvelope, 'frase');
-      if (!dicho) return decir(h, '¿Qué necesitas?');
-      const texto = VERBOS[Alexa.getIntentName(h.requestEnvelope)] + dicho;
+      const nombre = Alexa.getIntentName(h.requestEnvelope);
+      const dicho = SUELTAS[nombre] ?? dichoEn(h);
+      if (!dicho) return decir(h, NO_ENTENDI);
+      if (SUELTAS[nombre] && !h.attributesManager.getSessionAttributes().historial) return decir(h, 'Dígame, lo escucho.');
+      const frase = sinNombre(dicho);
+      // "puedes abrir..." ya trae su verbo: no se antepone otro.
+      const texto = /^(?:me )?(?:puedes|puede|podés) /i.test(frase) ? frase : (VERBOS[nombre] ?? '') + frase;
       const attrs = h.attributesManager.getSessionAttributes();
       delete attrs.pendiente; // una petición nueva cancela lo que esperaba confirmación
       const historial = attrs.historial ?? memoria.recientes();
@@ -200,10 +213,12 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
   }
 
   const continuar = manejador(
-    (h) => esIntent(h, 'ContinuarIntent'),
+    (h) => esIntent(h, 'ContinuarIntent') || (lentas.has(sesion(h)) && !h.attributesManager.getSessionAttributes().pendiente
+      && (esIntent(h, 'AMAZON.YesIntent') || (esIntent(h, ...Object.keys(VERBOS)) && CONTINUA.test(sinNombre(dichoEn(h) ?? '').trim())))),
     async (h) => {
       const tarea = lentas.get(sesion(h));
-      if (!tarea) return decir(h, 'No tengo nada pendiente.');
+      // Sin nada pendiente, casi siempre es que Alexa entendió otra cosa.
+      if (!tarea) return decir(h, NO_ENTENDI);
       tarea.usar(h);
       const respuesta = await conLimite(h, tarea);
       // Si ya había terminado, hay que copiar los datos a esta petición.
@@ -218,17 +233,18 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
   // Con algo por confirmar, "sí escríbelo" o "dale" llegan como frase libre.
   const responde = (h, patron) => tipo(h) === 'IntentRequest'
     && Boolean(h.attributesManager.getSessionAttributes().pendiente)
-    && patron.test(String(Alexa.getSlotValue(h.requestEnvelope, 'texto') ?? Alexa.getSlotValue(h.requestEnvelope, 'frase') ?? '').trim());
+    && patron.test(String({ 'AMAZON.YesIntent': 'sí', 'AMAZON.NoIntent': 'no', 'AMAZON.CancelIntent': 'cancela' }[
+      Alexa.getIntentName(h.requestEnvelope)] ?? dichoEn(h) ?? '').trim());
   const AFIRMA = /^(s[ií]|dale|claro|hazlo|adelante|confirmo|correcto|ok|okay)(?![a-záéíóúñ])/i;
   const NIEGA = /^(no|cancela|d[eé]jalo)(?![a-záéíóúñ])/i;
 
   const confirmar = manejador(
-    (h) => esIntent(h, 'AMAZON.YesIntent') || responde(h, AFIRMA),
+    (h) => responde(h, AFIRMA),
     async (h) => {
       const attrs = h.attributesManager.getSessionAttributes();
       const p = attrs.pendiente;
-      if (!p) return decir(h, 'No hay nada por confirmar.');
       delete attrs.pendiente;
+      if (p.accion === 'salir') return adios(h);
       try {
         if (p.accion === 'atajo') {
           const tarea = mac.atajo(p.titulo).then((frase) => ({ frase, attrs }));
@@ -250,7 +266,7 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
   );
 
   const negar = manejador(
-    (h) => esIntent(h, 'AMAZON.NoIntent') || responde(h, NIEGA),
+    (h) => responde(h, NIEGA),
     (h) => {
       delete h.attributesManager.getSessionAttributes().pendiente;
       return decir(h, 'Cancelado.');
@@ -265,12 +281,24 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
     if (!esIntent(h, ...Object.keys(VERBOS))) return false;
     const nombre = Alexa.getIntentName(h.requestEnvelope);
     const dicho = Alexa.getSlotValue(h.requestEnvelope, 'texto') ?? Alexa.getSlotValue(h.requestEnvelope, 'frase');
-    return dicho !== undefined && dicho !== null && esDespedida(VERBOS[nombre] + dicho);
+    return dicho !== undefined && dicho !== null && esDespedida(VERBOS[nombre] + sinNombre(dicho));
   }
+  const adios = (h) => h.responseBuilder.speak(conVoz('Hasta luego.')).withShouldEndSession(true).getResponse();
   const salir = manejador(
-    (h) => esIntent(h, 'AMAZON.StopIntent', 'AMAZON.CancelIntent', 'SalirIntent') || pideSalir(h),
-    (h) => h.responseBuilder.speak(conVoz('Hasta luego.')).withShouldEndSession(true).getResponse(),
+    (h) => esIntent(h, 'AMAZON.StopIntent', 'AMAZON.CancelIntent') || pideSalir(h),
+    adios,
   );
+  // "SalirIntent" no trae las palabras: Alexa a veces lo adivina ante un pedido cualquiera. Se pregunta.
+  const dudaSalir = manejador(
+    (h) => esIntent(h, 'SalirIntent'),
+    (h) => {
+      const attrs = h.attributesManager.getSessionAttributes();
+      if (attrs.pendiente?.accion === 'salir') return adios(h);
+      attrs.pendiente = { accion: 'salir' };
+      return decir(h, '¿Quiere que me vaya? Si no, repita lo que pidió.');
+    },
+  );
+  const noEntendi = manejador((h) => esIntent(h, 'AMAZON.FallbackIntent'), (h) => decir(h, NO_ENTENDI));
   const otra = manejador(
     (h) => tipo(h) === 'IntentRequest',
     (h) => decir(h, 'Empieza con: dime, abre, cierra, en la mac, recuérdame, anota, agenda, ejecuta el atajo, música, apaga, delega o cómo va.'),
@@ -295,7 +323,7 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
   };
   const constructor = Alexa.SkillBuilders.custom()
     .addRequestInterceptors(registrar)
-    .addRequestHandlers(abrir, salir, confirmar, negar, consulta, continuar, otra, fin)
+    .addRequestHandlers(abrir, negar, salir, dudaSalir, confirmar, continuar, consulta, noEntendi, otra, fin)
     .addErrorHandlers({
       canHandle: () => true,
       handle: (h, e) => { console.error(e); return decir(h, 'Hubo un problema.'); },

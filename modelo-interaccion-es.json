@@ -200,14 +200,6 @@
           ]
         },
         {
-          "name": "ContinuarIntent",
-          "samples": [
-            "continuar",
-            "continúa",
-            "ya está"
-          ]
-        },
-        {
           "name": "AMAZON.YesIntent",
           "samples": []
         },
@@ -234,20 +226,6 @@
         {
           "name": "AMAZON.FallbackIntent",
           "samples": []
-        },
-        {
-          "name": "SalirIntent",
-          "samples": [
-            "apágate",
-            "salte",
-            "salte de alfred",
-            "sal de alfred",
-            "desconéctate",
-            "desconéctate de alfred",
-            "apaga alfred",
-            "cierra alfred",
-            "adiós alfred"
-          ]
         },
         {
           "name": "EscribirIntent",
@@ -387,6 +365,256 @@
             {
               "name": {
                 "value": "mándame las noticias"
+              }
+            },
+            {
+              "name": {
+                "value": "continuar"
+              }
+            },
+            {
+              "name": {
+                "value": "continúa"
+              }
+            },
+            {
+              "name": {
+                "value": "apágate"
+              }
+            },
+            {
+              "name": {
+                "value": "desconéctate"
+              }
+            },
+            {
+              "name": {
+                "value": "sí aquí estoy"
+              }
+            },
+            {
+              "name": {
+                "value": "hola"
+              }
+            },
+            {
+              "name": {
+                "value": "hola alfred cómo estás"
+              }
+            },
+            {
+              "name": {
+                "value": "alfred cuéntame un chiste"
+              }
+            },
+            {
+              "name": {
+                "value": "cuéntame otro"
+              }
+            },
+            {
+              "name": {
+                "value": "otro chiste"
+              }
+            },
+            {
+              "name": {
+                "value": "alfred qué puedes hacer"
+              }
+            },
+            {
+              "name": {
+                "value": "alfred mira lo que hay en la pantalla"
+              }
+            },
+            {
+              "name": {
+                "value": "puedes decirme qué estamos viendo en la pantalla"
+              }
+            },
+            {
+              "name": {
+                "value": "qué ves en mi pantalla"
+              }
+            },
+            {
+              "name": {
+                "value": "qué dice el error"
+              }
+            },
+            {
+              "name": {
+                "value": "léeme lo que dice ahí"
+              }
+            },
+            {
+              "name": {
+                "value": "alfred abre visual studio code"
+              }
+            },
+            {
+              "name": {
+                "value": "puedes abrir el navegador"
+              }
+            },
+            {
+              "name": {
+                "value": "puedes escribir en la terminal"
+              }
+            },
+            {
+              "name": {
+                "value": "alfred escribe en la terminal de visual studio"
+              }
+            },
+            {
+              "name": {
+                "value": "alfred escribe que ya terminé el trabajo"
+              }
+            },
+            {
+              "name": {
+                "value": "puedes borrar lo que escribiste"
+              }
+            },
+            {
+              "name": {
+                "value": "no eso no lo otro"
+              }
+            },
+            {
+              "name": {
+                "value": "borra eso"
+              }
+            },
+            {
+              "name": {
+                "value": "guarda el archivo"
+              }
+            },
+            {
+              "name": {
+                "value": "presiona enter"
+              }
+            },
+            {
+              "name": {
+                "value": "baja la página"
+              }
+            },
+            {
+              "name": {
+                "value": "sube el volumen"
+              }
+            },
+            {
+              "name": {
+                "value": "baja el volumen a treinta"
+              }
+            },
+            {
+              "name": {
+                "value": "pon música"
+              }
+            },
+            {
+              "name": {
+                "value": "qué hora es"
+              }
+            },
+            {
+              "name": {
+                "value": "qué día es hoy"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo está el clima"
+              }
+            },
+            {
+              "name": {
+                "value": "va a llover mañana en la tarde"
+              }
+            },
+            {
+              "name": {
+                "value": "a cuánto está el dólar"
+              }
+            },
+            {
+              "name": {
+                "value": "qué opinas de mi proyecto"
+              }
+            },
+            {
+              "name": {
+                "value": "ayúdame a pensar en un nombre"
+              }
+            },
+            {
+              "name": {
+                "value": "qué me recomiendas para cenar"
+              }
+            },
+            {
+              "name": {
+                "value": "quién ganó el partido de ayer"
+              }
+            },
+            {
+              "name": {
+                "value": "cuéntame algo interesante"
+              }
+            },
+            {
+              "name": {
+                "value": "no te entendí repítelo"
+              }
+            },
+            {
+              "name": {
+                "value": "puedes repetir lo que dijiste"
+              }
+            },
+            {
+              "name": {
+                "value": "qué te pedí hace un momento"
+              }
+            },
+            {
+              "name": {
+                "value": "necesito que hagas algo por mí"
+              }
+            },
+            {
+              "name": {
+                "value": "quiero que abras la carpeta de descargas"
+              }
+            },
+            {
+              "name": {
+                "value": "puedes cerrar esa ventana"
+              }
+            },
+            {
+              "name": {
+                "value": "haz un commit y súbelo a github"
+              }
+            },
+            {
+              "name": {
+                "value": "pregúntale a claude cómo va la tarea"
+              }
+            },
+            {
+              "name": {
+                "value": "cómo se dice gracias en francés"
+              }
+            },
+            {
+              "name": {
+                "value": "explícame qué es una base de datos"
               }
             }
           ]
