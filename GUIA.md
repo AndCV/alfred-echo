@@ -96,6 +96,19 @@ Abrir y cerrar apps, música, volumen y apagar pantalla no pasan por Claude: son
 Permisos (Ajustes del Sistema > Privacidad y seguridad): activa **Ray** en *Grabación de pantalla*
 y en *Accesibilidad*. Cualquiera cerca del Echo puede preguntar qué hay en tu pantalla.
 
+## Reporte al abrir la Mac
+
+    ./scripts/instalar-reporte.sh          # activar
+    ./scripts/instalar-reporte.sh quitar   # desactivar
+
+Incluye el dólar (Hacienda), el combustible (RECOPE, Costa Rica), el clima y noticias de IA.
+Sale al iniciar sesión y al despertar la Mac, como máximo cada 30 minutos: se abre en TextEdit
+y se lee en voz alta. Las ciudades y opciones van en `~/Ray/reporte.json`:
+
+    {"ciudades":[{"nombre":"San José","lat":9.933,"lon":-84.083}],"hablar":true,"minutosEntreReportes":30}
+
+Dentro de Alfred, "mi reporte" lo vuelve a leer y "abre mis chats" abre las apps de mensajería.
+
 ## Ten en cuenta
 
 - Con la Mac en reposo, Alexa funciona normal y solo "ray" da error.

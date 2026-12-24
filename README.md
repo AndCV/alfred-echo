@@ -12,6 +12,7 @@ Usa tu sesión de Claude Code (plan Pro o Max) en lugar de una clave de API.
 - Abre y cierra apps, cambia el volumen, controla Música y ejecuta Atajos.
 - Describe lo que hay en la pantalla, escribe lo que le dictas y pulsa botones.
 - Encarga tareas a Claude o Codex, limitados a la carpeta `~/Ray/tareas`.
+- Reporte al abrir la Mac: dólar y combustible de Costa Rica, clima y noticias de IA.
 - Recuerda preferencias y conversaciones recientes en `~/Ray/memoria.json`.
 
 ## Instalación

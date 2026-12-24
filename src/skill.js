@@ -112,6 +112,8 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
 
   // Convierte lo que decidió Claude en una frase, ejecutando lo que no necesita confirmación.
   async function actuar(attrs, d, atajos, texto) {
+    if (d.accion === 'abrir_chats') return mac.abrirChats();
+    if (d.accion === 'reporte') return mac.reporte();
     if (d.accion === 'ver_pantalla') return mac.verPantalla(texto);
     if (['pulsar', 'escribir', 'tecla'].includes(d.accion) && d.titulo) return prepararPantalla(attrs, d);
     if (d.accion === 'aprender' && d.titulo) {

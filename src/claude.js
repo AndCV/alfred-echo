@@ -6,7 +6,7 @@ const ESQUEMA = {
   type: 'object',
   properties: {
     respuesta: { type: 'string' },
-    accion: { type: 'string', enum: ['ninguna', 'agenda', 'evento', 'recordatorio', 'nota', 'abrir_app', 'cerrar_app', 'abrir_web', 'volumen', 'atajo', 'musica', 'apagar_pantalla', 'delegar', 'estado_tarea', 'aprender', 'ver_pantalla', 'pulsar', 'escribir', 'tecla'] },
+    accion: { type: 'string', enum: ['ninguna', 'agenda', 'evento', 'recordatorio', 'nota', 'abrir_app', 'cerrar_app', 'abrir_web', 'volumen', 'atajo', 'musica', 'apagar_pantalla', 'delegar', 'estado_tarea', 'aprender', 'ver_pantalla', 'pulsar', 'escribir', 'tecla', 'abrir_chats', 'reporte'] },
     agente: { type: 'string', enum: ['claude', 'codex'] },
     titulo: { type: 'string' },
     inicio: { type: 'string' },
@@ -39,6 +39,8 @@ Adáptate a cómo habla la persona según sus preferencias y la conversación pr
 - "pulsar": hacer clic en algo de la app activa. Pon en "titulo" solo el nombre del botón, enlace o menú.
 - "escribir": escribir texto donde está el cursor. Pon el texto en "titulo".
 - "tecla": "titulo" igual a intro, tabulador, escape, arriba o abajo (arriba y abajo desplazan la página).
+- "abrir_chats": abrir las aplicaciones de mensajería.
+- "reporte": pide su reporte del día (dólar, clima y noticias).
 - "ninguna": cualquier otra cosa. Contesta en "respuesta".
 Las fechas van en hora local con formato AAAA-MM-DDTHH:mm.
 No afirmes que ya guardaste algo: el programa lo confirma después.

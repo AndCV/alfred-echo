@@ -117,6 +117,23 @@ export const mac = {
     await correr('pmset', ['displaysleepnow']);
     return 'Listo.';
   },
+  abrirChats: async () => {
+    const abiertas = [];
+    for (const nombre of ['WhatsApp', 'Telegram', 'Messages', 'Microsoft Teams', 'Slack', 'Discord']) {
+      const app = await buscarApp(nombre);
+      if (!app) continue;
+      await correr('open', [app.ruta]);
+      abiertas.push(app.nombre);
+    }
+    return abiertas.length ? 'Listo.' : 'No encontré aplicaciones de chat.';
+  },
+  reporte: async () => {
+    try {
+      return (await readFile(join(homedir(), 'Ray', 'reporte.txt'), 'utf8')).slice(0, 2500);
+    } catch {
+      return 'Todavía no hay ningún reporte.';
+    }
+  },
   abrirApp: async (nombre) => {
     const app = await buscarApp(nombre);
     if (!app) return `No encontré la aplicación ${nombre}.`;
