@@ -109,6 +109,14 @@ y se lee en voz alta. Las ciudades y opciones van en `~/Ray/reporte.json`:
 
 Dentro de Alfred, "mi reporte" lo vuelve a leer y "abre mis chats" abre las apps de mensajería.
 
+## Arranque automático
+
+    ./scripts/instalar-servidor.sh          # activar, o actualizar tras cambiar el código
+    ./scripts/instalar-servidor.sh quitar   # desactivar
+
+Copia Alfred a `~/Ray/app`; el registro queda en `~/Ray/alfred.log`. Con esto no hace falta `npm start`.
+Activa también en Tailscale la opción de abrirse al iniciar sesión.
+
 ## Ten en cuenta
 
 - Con la Mac en reposo, Alexa funciona normal y solo "ray" da error.
