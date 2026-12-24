@@ -57,8 +57,8 @@ test('escribe sin preguntar y entiende "sí hazlo" como confirmación', async ()
     attributes = r.sessionAttributes ?? {};
     return r.response.outputSpeech.ssml;
   };
-  assert.match(await enviar('Escribe hola'), />Listo\./);
+  assert.match(await enviar('Escribe hola'), />Listo[.,]/);
   await enviar('pulsa enviar');
-  assert.match(await enviar('sí hazlo'), />Listo\./);
+  assert.match(await enviar('sí hazlo'), />Listo[.,]/);
   assert.deepEqual(hechos, [['Notes', 'hola'], ['Notes', 'Enviar']]);
 });

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 const AVISO = `on run argv
   display notification (item 1 of argv) with title "Alfred"
+  say "Ya tiene la respuesta de su tarea" using "Paulina"
 end run`;
 
 function resumen(ruta) {

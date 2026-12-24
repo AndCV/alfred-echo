@@ -85,6 +85,12 @@ Di "aprende que me gustan las respuestas cortas" para guardar una preferencia.
 Alfred recuerda las últimas conversaciones en `~/Ray/memoria.json`; borra ese archivo para que olvide.
 Abrir y cerrar apps, música, volumen y apagar pantalla no pasan por Claude: son casi inmediatos.
 
+## Aviso cuando una IA responde
+
+`sh scripts/instalar-avisos.sh` hace que la Mac lo diga en voz alta y muestre una notificación cada vez que
+Claude Code o Codex terminan de responder. Para quitarlo: `sh scripts/instalar-avisos.sh quitar`.
+No cubre los chats web. El Echo no puede avisar por su cuenta; solo suena si es la salida de audio de la Mac.
+
 ## Pantalla
 
 - "qué ves en mi pantalla": toma una captura, la envía a Claude y la borra. Puede pedir "continuar".
