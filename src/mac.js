@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 const correr = promisify(execFile);
 const APP = fileURLToPath(new URL('../mac/Ray.app', import.meta.url));
@@ -40,8 +40,8 @@ const html = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g,
 const CARPETAS = ['/Applications', '/Applications/Utilities', '/System/Applications', '/System/Applications/Utilities', join(homedir(), 'Applications')];
 // macOS lo guarda aparte de las demás apps.
 const FINDER = { nombre: 'Finder', ruta: '/System/Library/CoreServices/Finder.app' };
-// Cerrarlas apagaría a Ray o a su túnel.
-const NO_CERRAR = ['tailscale', 'terminal', 'claude', 'finder'];
+// Tailscale es el túnel de Alfred y el Finder es parte de macOS. El servidor corre aparte, en launchd.
+const NO_CERRAR = ['tailscale', 'finder', 'ray'];
 const normal = (t) => t.normalize('NFD').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 
 const APODOS = { vscode: 'visualstudiocode', vsc: 'visualstudiocode', visualstudio: 'visualstudiocode', code: 'visualstudiocode' };
@@ -60,9 +60,34 @@ export async function buscarApp(nombre, carpetas = CARPETAS) {
     ?? null;
 }
 
-const CERRAR = `on run argv
-  tell application (item 1 of argv) to quit
-end run`;
+// Con AppKit y no con "tell application ... to quit", que se queda esperando si la app no contesta.
+// Sin argumentos lista las apps con ventana; con nombres de archivo ("Safari.app") las cierra sin forzar
+// y devuelve las que siguen abiertas a los 3 s, normalmente porque preguntan si guardar.
+const APPS_ABIERTAS = `ObjC.import('AppKit');
+function run(archivos) {
+  const lista = $.NSWorkspace.sharedWorkspace.runningApplications;
+  let apps = [];
+  for (let i = 0; i < lista.count; i++) {
+    const app = lista.objectAtIndex(i);
+    if (app.bundleURL.isNil()) continue;
+    const archivo = ObjC.unwrap(app.bundleURL.lastPathComponent);
+    const elegida = archivos.length ? archivos.includes(archivo) : Number(app.activationPolicy) === 0;
+    if (elegida) apps.push({ app, nombre: ObjC.unwrap(app.localizedName), archivo });
+  }
+  if (archivos.length) {
+    apps.forEach((a) => a.app.terminate);
+    for (let i = 0; i < 30 && apps.length; i++) {
+      $.NSRunLoop.currentRunLoop.runUntilDate($.NSDate.dateWithTimeIntervalSinceNow(0.1));
+      apps = apps.filter((a) => !a.app.terminated);
+    }
+  }
+  return JSON.stringify(apps.map(({ nombre, archivo }) => ({ nombre, archivo })));
+}`;
+async function appsAbiertas(...archivos) {
+  const { stdout } = await correr('osascript', ['-l', 'JavaScript', '-e', APPS_ABIERTAS, ...archivos], { timeout: 6000 });
+  return JSON.parse(stdout);
+}
+export const sePuedeCerrar = (archivo) => !NO_CERRAR.includes(normal(basename(archivo, '.app')));
 
 const clave = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 export function buscarAtajo(nombre, lista) {
@@ -153,9 +178,15 @@ export const mac = {
   cerrarApp: async (nombre) => {
     const app = await buscarApp(nombre);
     if (!app) return `No encontré la aplicación ${nombre}.`;
-    if (NO_CERRAR.includes(normal(app.nombre))) return `No cierro ${app.nombre}.`;
-    await correr('osascript', ['-e', CERRAR, app.ruta], { timeout: 30_000 });
-    return 'Listo.';
+    return mac.cerrarApps([basename(app.ruta)]);
+  },
+  abiertas: async () => (await appsAbiertas()).filter((a) => sePuedeCerrar(a.archivo)),
+  cerrarApps: async (archivos) => {
+    const permitidas = archivos.filter(sePuedeCerrar);
+    if (!permitidas.length) return `No cierro ${archivos.map((a) => basename(a, '.app')).join(', ')}.`;
+    const quedan = await appsAbiertas(...permitidas);
+    if (!quedan.length) return 'Listo.';
+    return `Sin cerrar todavía: ${quedan.map((a) => a.nombre).join(', ')}. Quizá pregunte si quiere guardar algo.`;
   },
   abrirWeb: async (direccion) => {
     const url = URL.parse(direccion);

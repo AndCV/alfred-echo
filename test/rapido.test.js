@@ -45,3 +45,10 @@ test('encuentra el Finder y entiende "puedes abrir"', async () => {
   assert.deepEqual(await rapido('puedes abrir el finder'), { accion: 'abrir_app', titulo: 'finder' });
   assert.deepEqual(await rapido('puedes cerrar el navegador', hay), { accion: 'cerrar_app', titulo: 'Safari' });
 });
+
+test('distingue cerrar todo de cerrar una app', async () => {
+  for (const t of ['cierra todas las aplicaciones', 'Cierra todo', 'puedes cerrar todas las apps', 'cierra todos los programas', 'cierra las aplicaciones abiertas']) {
+    assert.deepEqual(await rapido(t, hay), { accion: 'cerrar_todas' }, t);
+  }
+  assert.equal(await rapido('cierra todas las aplicaciones menos safari', hay), null);
+});

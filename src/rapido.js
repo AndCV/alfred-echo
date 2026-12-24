@@ -22,6 +22,7 @@ export async function rapido(texto, buscar = buscarApp) {
   let m;
   if (/^(abre|abrir|ábreme|abre todos) (mis |los )?chats$/.test(t)) return { accion: 'abrir_chats' };
   if (/^(?:dime |dame |léeme )?(?:mi |el )?reporte(?: del día| de hoy)?$/.test(t)) return { accion: 'reporte' };
+  if (/^(?:me )?(?:puedes |puede |podés )?(?:cierra|cerrar|ciérrame) (?:todo|(?:todas )?(?:las |mis )?(?:aplicaciones|apps)(?: abiertas)?|todos (?:los |mis )?programas)$/.test(t)) return { accion: 'cerrar_todas' };
   if ((m = t.match(/^(?:me )?(?:puedes |puede |podés )?(abre|abrir|ábreme|cierra|cerrar|ciérrame) (?:la app |la aplicación |el |la |las |los )?(.+)$/))) {
     const nombre = APPS[m[2]] ?? m[2];
     if (!(await buscar(nombre))) return null; // puede ser una web u otra cosa: decide Claude

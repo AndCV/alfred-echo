@@ -70,6 +70,7 @@ En la pestaña **Test**, cambia *Off* a **Development**.
 | recuérdame | "recuérdame llamar a mamá hoy a las ocho" (responde "sí" o "no") |
 | anota | "anota comprar café" |
 | abre, cierra | "abre Safari", "cierra Música" |
+| cierra todas las aplicaciones | dice cuáles hay abiertas y las cierra si responde "sí" (menos Finder y Tailscale) |
 | en la mac | "en la mac pon el volumen en treinta" |
 | ejecuta el atajo | "ejecuta el atajo Buenos días" |
 | música | "música reproducir", "música pausar", "música siguiente", "música anterior" |

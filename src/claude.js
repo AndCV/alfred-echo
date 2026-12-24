@@ -6,7 +6,7 @@ const ESQUEMA = {
   type: 'object',
   properties: {
     respuesta: { type: 'string' },
-    accion: { type: 'string', enum: ['ninguna', 'agenda', 'evento', 'recordatorio', 'nota', 'abrir_app', 'cerrar_app', 'abrir_web', 'volumen', 'atajo', 'musica', 'apagar_pantalla', 'delegar', 'estado_tarea', 'aprender', 'ver_pantalla', 'pulsar', 'escribir', 'tecla', 'abrir_chats', 'reporte'] },
+    accion: { type: 'string', enum: ['ninguna', 'agenda', 'evento', 'recordatorio', 'nota', 'abrir_app', 'cerrar_app', 'cerrar_todas', 'abrir_web', 'volumen', 'atajo', 'musica', 'apagar_pantalla', 'delegar', 'estado_tarea', 'aprender', 'ver_pantalla', 'pulsar', 'escribir', 'tecla', 'abrir_chats', 'reporte'] },
     agente: { type: 'string', enum: ['claude', 'codex'] },
     titulo: { type: 'string' },
     inicio: { type: 'string' },
@@ -28,6 +28,7 @@ Elige "accion" según lo que pida la persona:
 - "recordatorio": quiere que le recuerdes algo. Pon "titulo" y, si dice cuándo, "inicio".
 - "nota": quiere apuntar o anotar algo. Pon el texto en "titulo".
 - "abrir_app" o "cerrar_app": abrir o cerrar una aplicación de la Mac. Pon en "titulo" su nombre en inglés tal como aparece en macOS (Safari, Notes, Calendar, Music...).
+- "cerrar_todas": cerrar todas las aplicaciones abiertas, aunque pida hacerlo de una en una. Se pedirá confirmación. Si pide dejar alguna abierta, usa "ninguna" y di que solo puedes cerrar todas o una concreta.
 - "abrir_web": abrir una página en la Mac. Pon la dirección https completa en "titulo". Solo si la persona la pide.
 - "volumen": cambiar el volumen de la Mac. Pon "nivel" de 0 a 100.
 - "atajo": copia en "titulo" el nombre exacto de la lista de atajos. Si no existe, usa "ninguna" y avisa.

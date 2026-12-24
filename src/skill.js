@@ -166,6 +166,12 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
     }
     if (d.accion === 'abrir_app' && d.titulo) return mac.abrirApp(d.titulo);
     if (d.accion === 'cerrar_app' && d.titulo) return mac.cerrarApp(d.titulo);
+    if (d.accion === 'cerrar_todas') {
+      const apps = await mac.abiertas();
+      if (!apps.length) return 'No hay aplicaciones abiertas.';
+      attrs.pendiente = { accion: 'cerrar_todas', archivos: apps.map((a) => a.archivo) };
+      return `¿Cierro todo? Tiene abierto: ${apps.map((a) => a.nombre).join(', ')}.`;
+    }
     if (d.accion === 'abrir_web' && d.titulo) return mac.abrirWeb(d.titulo);
     if (d.accion === 'volumen' && Number.isInteger(d.nivel)) return mac.volumen(d.nivel);
     return d.respuesta;
@@ -254,6 +260,7 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
           await mac[p.accion](p.app, p.titulo);
           return decir(h, 'Listo.');
         }
+        if (p.accion === 'cerrar_todas') return decir(h, await mac.cerrarApps(p.archivos));
         if (p.accion === 'delegar') return decir(h, await mac.delegar(p.agente, p.titulo));
         if (p.accion === 'evento') await mac.evento(p.titulo, p.inicio, p.minutos || 60);
         else await mac.recordatorio(p.titulo, valida(p.inicio) ? p.inicio : undefined);

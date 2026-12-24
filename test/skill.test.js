@@ -206,3 +206,19 @@ test('no repite el verbo si la frase ya lo trae', async () => {
   await enviar('AbrirIntent', 'google chrome');
   assert.equal(visto, 'Abre google chrome');
 });
+
+test('cierra todas las aplicaciones solo después de un sí', async () => {
+  const cerradas = [];
+  const { enviar } = montar(async () => ({ accion: 'cerrar_todas', respuesta: '' }), { mac: {
+    listarAtajos: async () => [],
+    abiertas: async () => [{ nombre: 'Calendario', archivo: 'Calendar.app' }, { nombre: 'Safari', archivo: 'Safari.app' }],
+    cerrarApps: async (a) => { cerradas.push(...a); return 'Listo.'; },
+  } });
+  assert.match(await enviar('CerrarIntent', 'todas las aplicaciones'), /Calendario, Safari/);
+  assert.deepEqual(cerradas, []);
+  await enviar('AMAZON.NoIntent');
+  assert.deepEqual(cerradas, []);
+  await enviar('CerrarIntent', 'todas las aplicaciones');
+  assert.match(await enviar('AMAZON.YesIntent'), /Listo/);
+  assert.deepEqual(cerradas, ['Calendar.app', 'Safari.app']);
+});
