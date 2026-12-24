@@ -286,7 +286,15 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
     },
   );
 
+  // Una línea por petición con su tipo, sin lo que se dijo: sirve para saber qué mandó Alexa.
+  const registrar = {
+    process(h) {
+      const { type, intent, reason } = h.requestEnvelope.request;
+      console.log(new Date().toISOString(), 'alexa', type, intent?.name ?? reason ?? '');
+    },
+  };
   const constructor = Alexa.SkillBuilders.custom()
+    .addRequestInterceptors(registrar)
     .addRequestHandlers(abrir, salir, confirmar, negar, consulta, continuar, otra, fin)
     .addErrorHandlers({
       canHandle: () => true,
