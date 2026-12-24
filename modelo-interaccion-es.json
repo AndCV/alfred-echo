@@ -1,0 +1,397 @@
+{
+  "interactionModel": {
+    "languageModel": {
+      "invocationName": "alfred",
+      "intents": [
+        {
+          "name": "LibreIntent",
+          "slots": [
+            {
+              "name": "frase",
+              "type": "FraseLibre"
+            }
+          ],
+          "samples": [
+            "{frase}"
+          ]
+        },
+        {
+          "name": "PreguntaIntent",
+          "samples": [
+            "pregunta {texto}",
+            "dime {texto}",
+            "quiero saber {texto}",
+            "consulta {texto}",
+            "cuéntame {texto}",
+            "explícame {texto}",
+            "busca {texto}",
+            "necesito saber {texto}",
+            "ayúdame con {texto}"
+          ],
+          "slots": [
+            {
+              "name": "texto",
+              "type": "AMAZON.SearchQuery"
+            }
+          ]
+        },
+        {
+          "name": "RecordarIntent",
+          "samples": [
+            "recuérdame {texto}",
+            "recordarme {texto}",
+            "ponme un recordatorio para {texto}"
+          ],
+          "slots": [
+            {
+              "name": "texto",
+              "type": "AMAZON.SearchQuery"
+            }
+          ]
+        },
+        {
+          "name": "AnotarIntent",
+          "samples": [
+            "anota {texto}",
+            "apunta {texto}",
+            "toma nota de {texto}",
+            "guarda una nota {texto}"
+          ],
+          "slots": [
+            {
+              "name": "texto",
+              "type": "AMAZON.SearchQuery"
+            }
+          ]
+        },
+        {
+          "name": "AgendarIntent",
+          "samples": [
+            "agenda {texto}",
+            "agéndame {texto}",
+            "programa {texto}",
+            "crea un evento {texto}"
+          ],
+          "slots": [
+            {
+              "name": "texto",
+              "type": "AMAZON.SearchQuery"
+            }
+          ]
+        },
+        {
+          "name": "AgendaIntent",
+          "samples": [
+            "qué tengo {texto}",
+            "qué eventos tengo {texto}",
+            "qué hay en mi calendario {texto}"
+          ],
+          "slots": [
+            {
+              "name": "texto",
+              "type": "AMAZON.SearchQuery"
+            }
+          ]
+        },
+        {
+          "name": "MacIntent",
+          "samples": [
+            "en la mac {texto}",
+            "en mi mac {texto}",
+            "en la computadora {texto}"
+          ],
+          "slots": [
+            {
+              "name": "texto",
+              "type": "AMAZON.SearchQuery"
+            }
+          ]
+        },
+        {
+          "name": "CerrarIntent",
+          "samples": [
+            "cierra {texto}",
+            "cerrar {texto}",
+            "ciérrame {texto}"
+          ],
+          "slots": [
+            {
+              "name": "texto",
+              "type": "AMAZON.SearchQuery"
+            }
+          ]
+        },
+        {
+          "name": "AbrirIntent",
+          "samples": [
+            "abre {texto}",
+            "abrir {texto}",
+            "ábreme {texto}"
+          ],
+          "slots": [
+            {
+              "name": "texto",
+              "type": "AMAZON.SearchQuery"
+            }
+          ]
+        },
+        {
+          "name": "EstadoTareaIntent",
+          "samples": [
+            "cómo va {texto}",
+            "estado de {texto}"
+          ],
+          "slots": [
+            {
+              "name": "texto",
+              "type": "AMAZON.SearchQuery"
+            }
+          ]
+        },
+        {
+          "name": "DelegarIntent",
+          "samples": [
+            "delega {texto}",
+            "encarga {texto}"
+          ],
+          "slots": [
+            {
+              "name": "texto",
+              "type": "AMAZON.SearchQuery"
+            }
+          ]
+        },
+        {
+          "name": "ApagarIntent",
+          "samples": [
+            "apaga {texto}"
+          ],
+          "slots": [
+            {
+              "name": "texto",
+              "type": "AMAZON.SearchQuery"
+            }
+          ]
+        },
+        {
+          "name": "MusicaIntent",
+          "samples": [
+            "controla la música {texto}",
+            "música {texto}"
+          ],
+          "slots": [
+            {
+              "name": "texto",
+              "type": "AMAZON.SearchQuery"
+            }
+          ]
+        },
+        {
+          "name": "AtajoIntent",
+          "samples": [
+            "ejecuta el atajo {texto}",
+            "corre el atajo {texto}"
+          ],
+          "slots": [
+            {
+              "name": "texto",
+              "type": "AMAZON.SearchQuery"
+            }
+          ]
+        },
+        {
+          "name": "ContinuarIntent",
+          "samples": [
+            "continuar",
+            "continúa",
+            "ya está"
+          ]
+        },
+        {
+          "name": "AMAZON.YesIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NoIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.CancelIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.StopIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.HelpIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.NavigateHomeIntent",
+          "samples": []
+        },
+        {
+          "name": "AMAZON.FallbackIntent",
+          "samples": []
+        },
+        {
+          "name": "SalirIntent",
+          "samples": [
+            "apágate",
+            "salte",
+            "salte de alfred",
+            "sal de alfred",
+            "desconéctate",
+            "desconéctate de alfred",
+            "apaga alfred",
+            "cierra alfred",
+            "adiós alfred"
+          ]
+        },
+        {
+          "name": "EscribirIntent",
+          "slots": [
+            {
+              "name": "texto",
+              "type": "AMAZON.SearchQuery"
+            }
+          ],
+          "samples": [
+            "escribe {texto}",
+            "escribir {texto}",
+            "teclea {texto}",
+            "dicta {texto}"
+          ]
+        }
+      ],
+      "types": [
+        {
+          "name": "FraseLibre",
+          "values": [
+            {
+              "name": {
+                "value": "cómo estás"
+              }
+            },
+            {
+              "name": {
+                "value": "qué hora es en tokio"
+              }
+            },
+            {
+              "name": {
+                "value": "necesito ayuda con algo"
+              }
+            },
+            {
+              "name": {
+                "value": "ábreme el navegador por favor"
+              }
+            },
+            {
+              "name": {
+                "value": "pon una alarma para mañana"
+              }
+            },
+            {
+              "name": {
+                "value": "qué opinas de esto"
+              }
+            },
+            {
+              "name": {
+                "value": "hazme un resumen de la reunión"
+              }
+            },
+            {
+              "name": {
+                "value": "tengo que llamar a mi mamá"
+              }
+            },
+            {
+              "name": {
+                "value": "busca un restaurante cerca"
+              }
+            },
+            {
+              "name": {
+                "value": "cuánto es veinte por quince"
+              }
+            },
+            {
+              "name": {
+                "value": "estoy cansado hoy"
+              }
+            },
+            {
+              "name": {
+                "value": "quiero escuchar música"
+              }
+            },
+            {
+              "name": {
+                "value": "no me dejes olvidar el pago"
+              }
+            },
+            {
+              "name": {
+                "value": "dónde queda la oficina"
+              }
+            },
+            {
+              "name": {
+                "value": "gracias por la ayuda"
+              }
+            },
+            {
+              "name": {
+                "value": "ahora no"
+              }
+            },
+            {
+              "name": {
+                "value": "revisa mi día"
+              }
+            },
+            {
+              "name": {
+                "value": "pausar"
+              }
+            },
+            {
+              "name": {
+                "value": "siguiente canción"
+              }
+            },
+            {
+              "name": {
+                "value": "aprende que me gustan las respuestas cortas"
+              }
+            },
+            {
+              "name": {
+                "value": "apaga la pantalla"
+              }
+            },
+            {
+              "name": {
+                "value": "tradúceme buenos días al inglés"
+              }
+            },
+            {
+              "name": {
+                "value": "qué debo hacer primero"
+              }
+            },
+            {
+              "name": {
+                "value": "mándame las noticias"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

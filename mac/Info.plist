@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>local.ray.mac</string>
+  <key>CFBundleName</key><string>Ray</string>
+  <key>CFBundleExecutable</key><string>ray-mac</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>LSUIElement</key><true/>
+  <key>NSScreenCaptureUsageDescription</key><string>Alfred mira la pantalla cuando se lo pides por voz.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Ray lee y crea eventos cuando se lo pides por voz.</string>
+  <key>NSRemindersFullAccessUsageDescription</key><string>Ray crea recordatorios cuando se lo pides por voz.</string>
+</dict></plist>

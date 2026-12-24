@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { rapido } from '../src/rapido.js';
+import { crearMemoria } from '../src/memoria.js';
+
+const hay = async (n) => ['Safari', 'Music'].includes(n);
+
+test('las órdenes simples no pasan por Claude', async () => {
+  assert.deepEqual(await rapido('Abre el navegador', hay), { accion: 'abrir_app', titulo: 'Safari' });
+  assert.deepEqual(await rapido('cierra música', hay), { accion: 'cerrar_app', titulo: 'Music' });
+  assert.deepEqual(await rapido('Controla la música pausar', hay), { accion: 'musica', titulo: 'pausar' });
+  assert.deepEqual(await rapido('en la mac pon el volumen en 30', hay), { accion: 'volumen', nivel: 30 });
+  assert.equal(await rapido('abre la página de youtube', hay), null);
+  assert.equal(await rapido('explícame cómo apagar la pantalla', hay), null);
+});
+
+test('la memoria se conserva entre reinicios', () => {
+  const ruta = join(mkdtempSync(join(tmpdir(), 'mem-')), 'memoria.json');
+  const a = crearMemoria(ruta);
+  a.aprender('respuestas cortas');
+  a.anotar('hola', 'buenas');
+  const b = crearMemoria(ruta);
+  assert.deepEqual(b.preferencias(), ['respuestas cortas']);
+  assert.equal(b.recientes().length, 2);
+});
+
+test('el dictado conserva el texto tal cual', async () => {
+  assert.deepEqual(await rapido('Escribe Hola Ana, llego a las 5', hay), { accion: 'escribir', titulo: 'Hola Ana, llego a las 5' });
+});

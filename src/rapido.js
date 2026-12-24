@@ -1,0 +1,28 @@
+// Órdenes simples que se resuelven sin preguntar a Claude (respuesta casi inmediata).
+import { buscarApp } from './mac.js';
+
+const APPS = {
+  'música': 'Music', calendario: 'Calendar', notas: 'Notes', recordatorios: 'Reminders', correo: 'Mail',
+  navegador: 'Safari', ajustes: 'System Settings', calculadora: 'Calculator', 'fotos': 'Photos',
+};
+
+export async function rapido(texto, buscar = buscarApp) {
+  // Dictado: se respeta lo que se dijo, sin pasar por Claude.
+  const dictado = texto.trim().match(/^(?:escribe|escribir|teclea|dicta)\s+(.+)$/i);
+  if (dictado) return { accion: 'escribir', titulo: dictado[1] };
+  const t = texto.toLowerCase().replace(/[.,¿?¡!]/g, '').trim();
+  let m;
+  if ((m = t.match(/^(abre|abrir|ábreme|cierra|cerrar|ciérrame) (?:la app |la aplicación |el |la |las |los )?(.+)$/))) {
+    const nombre = APPS[m[2]] ?? m[2];
+    if (!(await buscar(nombre))) return null; // puede ser una web u otra cosa: decide Claude
+    return { accion: m[1].startsWith('c') || m[1] === 'ciérrame' ? 'cerrar_app' : 'abrir_app', titulo: nombre };
+  }
+  if ((m = t.match(/^(?:controla la música |música )?(reproducir|pausar|siguiente|anterior)(?: la música| canción)?$/))) {
+    return { accion: 'musica', titulo: m[1] };
+  }
+  if (/^apaga (la )?pantalla$/.test(t)) return { accion: 'apagar_pantalla' };
+  if ((m = t.match(/^(?:en la mac )?(?:pon |sube |baja )?(?:el )?volumen (?:de la mac )?(?:en |al |a )?(\d{1,3})$/))) {
+    return { accion: 'volumen', nivel: Number(m[1]) };
+  }
+  return null;
+}

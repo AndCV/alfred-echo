@@ -1,0 +1,281 @@
+import { buscarAtajo, buscarElemento } from './mac.js';
+import Alexa from 'ask-sdk-core';
+
+// Alexa corta a los ~8 s. Pasado este tiempo se pide "continuar".
+const LIMITE_MS = 6500;
+// Verbo que Alexa quita de la frase y que Claude necesita para entenderla.
+const VERBOS = {
+  PreguntaIntent: '',
+  RecordarIntent: 'Recuérdame ',
+  AnotarIntent: 'Anota ',
+  AgendarIntent: 'Agenda ',
+  AgendaIntent: '¿Qué tengo en el calendario ',
+  AbrirIntent: 'Abre ',
+  CerrarIntent: 'Cierra ',
+  AtajoIntent: 'Ejecuta el atajo ',
+  MusicaIntent: 'Controla la música ',
+  ApagarIntent: 'Apaga ',
+  DelegarIntent: 'Delega ',
+  EstadoTareaIntent: 'Cómo va ',
+  MacIntent: 'En la Mac: ',
+  LibreIntent: '',
+  EscribirIntent: 'Escribe ',
+};
+const MAX_TURNOS = 6;
+
+// "apágate", "salte de alfred", "cierra alfred"... terminan la conversación.
+const SALIR = /^(?:apágate|apaga|salte|sal|salir|desconéctate|desconecta|desconectar|cierra|ciérrate|adiós|hasta luego)(?: (?:de |a )?alfred)?$/;
+const ESPERA_OBJETO = ['apaga', 'cierra', 'sal', 'salir', 'desconecta', 'desconectar'];
+export function esDespedida(dicho) {
+  const t = String(dicho ?? '').toLowerCase().replace(/[.,!¡]/g, '').trim();
+  return SALIR.test(t) && !ESPERA_OBJETO.includes(t);
+}
+
+export const paraVoz = (t) =>
+  String(t).replace(/[*_#`|<>]/g, '').replace(/&/g, ' y ').replace(/\s+/g, ' ').trim();
+
+const hora = (iso) => new Date(iso).toLocaleTimeString('es', { hour: 'numeric', minute: '2-digit' });
+const dia = (iso) => new Date(iso).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
+const conHora = (iso) => `el ${dia(iso)} a las ${hora(iso)}`;
+const valida = (f) => /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(f ?? '');
+
+function leerAgenda(eventos) {
+  if (!eventos.length) return 'No tienes nada en el calendario para ese periodo.';
+  const lista = eventos.slice(0, 5).map((e) =>
+    e.todoElDia ? `${e.titulo}, todo el día ${dia(e.inicio)}` : `${e.titulo}, ${conHora(e.inicio)}`);
+  const resto = eventos.length > 5 ? ` Y ${eventos.length - 5} más.` : '';
+  return `Tienes ${lista.join('; ')}.${resto}`;
+}
+
+const SIN_MEMORIA = { preferencias: () => [], recientes: () => [], aprender() {}, anotar() {} };
+
+export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs = LIMITE_MS, memoria = SIN_MEMORIA, atajoLocal = async () => null }) {
+  const lentas = new Map(); // sessionId -> respuesta de Claude todavía en camino
+
+  // Voces de Amazon Polly en español: Miguel, Lupe, Penelope, Mia, Enrique, Lucia, Conchita.
+  const conVoz = (t) => (voz ? `<voice name="${voz}">${t}</voice>` : t);
+  const decir = (h, texto) =>
+    h.responseBuilder.speak(conVoz(paraVoz(texto))).reprompt(conVoz('¿Sí?')).getResponse();
+  const tipo = (h) => Alexa.getRequestType(h.requestEnvelope);
+  const esIntent = (h, ...nombres) =>
+    tipo(h) === 'IntentRequest' && nombres.includes(Alexa.getIntentName(h.requestEnvelope));
+  const sesion = (h) => h.requestEnvelope.session.sessionId;
+  const manejador = (canHandle, handle) => ({ canHandle, handle });
+
+  // Espera la tarea; si tarda demasiado la guarda para "continuar".
+  async function conLimite(h, tarea) {
+    let reloj;
+    const tarde = new Promise((r) => { reloj = setTimeout(() => r(null), limiteMs); });
+    const resultado = await Promise.race([tarea.then((r) => ({ r }), (e) => ({ e })), tarde]);
+    clearTimeout(reloj);
+    if (!resultado) {
+      lentas.set(sesion(h), tarea);
+      return decir(h, 'Sigo trabajando en eso. Di continuar en unos segundos.');
+    }
+    lentas.delete(sesion(h));
+    if (resultado.e) {
+      console.error(resultado.e.message);
+      return decir(h, 'No pude completar eso. Revisa el registro en la Mac.');
+    }
+    return decir(h, resultado.r);
+  }
+
+  // Clics y texto en la app activa: siempre se confirman antes.
+  async function prepararPantalla(attrs, d) {
+    if (d.accion === 'escribir') {
+      const app = await mac.frente();
+      try {
+        await mac.escribir(app, d.titulo);
+      } catch (e) {
+        if (e.message.includes('demasiado corto')) return 'Ahí no escribo textos tan cortos.';
+        throw e;
+      }
+      return 'Listo.';
+    }
+    let pantalla;
+    try {
+      pantalla = await mac.elementos();
+    } catch (e) {
+      if (e.message.startsWith('PROHIBIDA ')) return `No controlo ${e.message.slice(10)}.`;
+      throw e;
+    }
+    const { app, nombres } = pantalla;
+    let titulo = d.titulo;
+    if (d.accion === 'pulsar') {
+      titulo = buscarElemento(d.titulo, nombres);
+      if (!titulo) return `No veo ${d.titulo} en ${app}.`;
+    }
+    attrs.pendiente = { accion: d.accion, titulo, app };
+    const verbo = { pulsar: 'Pulso', tecla: 'Presiono la tecla' }[d.accion];
+    return `¿${verbo} ${titulo}?`;
+  }
+
+  // Convierte lo que decidió Claude en una frase, ejecutando lo que no necesita confirmación.
+  async function actuar(attrs, d, atajos, texto) {
+    if (d.accion === 'ver_pantalla') return mac.verPantalla(texto);
+    if (['pulsar', 'escribir', 'tecla'].includes(d.accion) && d.titulo) return prepararPantalla(attrs, d);
+    if (d.accion === 'aprender' && d.titulo) {
+      memoria.aprender(d.titulo);
+      return 'Entendido, lo tendré en cuenta.';
+    }
+    if (d.accion === 'atajo') {
+      const titulo = buscarAtajo(d.titulo ?? '', atajos);
+      if (!titulo || titulo.startsWith('-')) return 'No encontré ese atajo.';
+      attrs.pendiente = { accion: 'atajo', titulo };
+      return `¿Ejecuto el atajo ${titulo}?`;
+    }
+    if (d.accion === 'delegar') {
+      const agente = d.agente ?? 'claude';
+      if (!['claude', 'codex'].includes(agente) || !paraVoz(d.titulo ?? '')) return 'No entendí la tarea.';
+      attrs.pendiente = { accion: 'delegar', agente, titulo: d.titulo };
+      return `¿Le encargo a ${agente === 'claude' ? 'Claude' : 'Codex'} la tarea de ${d.titulo}?`;
+    }
+    if (d.accion === 'musica') return mac.musica(d.titulo);
+    if (d.accion === 'apagar_pantalla') return mac.apagarPantalla();
+    if (d.accion === 'estado_tarea') return mac.estadoTarea();
+    if (d.accion === 'agenda' && valida(d.inicio) && valida(d.fin)) {
+      return leerAgenda(await mac.agenda(d.inicio, d.fin));
+    }
+    if (d.accion === 'nota' && d.titulo) {
+      await mac.nota(d.titulo);
+      return `Anotado: ${d.titulo}.`;
+    }
+    if (d.accion === 'evento' && d.titulo && valida(d.inicio)) {
+      attrs.pendiente = d;
+      return `¿Agendo ${d.titulo} ${conHora(d.inicio)}?`;
+    }
+    if (d.accion === 'recordatorio' && d.titulo) {
+      attrs.pendiente = d;
+      return `¿Te recuerdo ${d.titulo}${valida(d.inicio) ? ` ${conHora(d.inicio)}` : ''}?`;
+    }
+    if (d.accion === 'abrir_app' && d.titulo) return mac.abrirApp(d.titulo);
+    if (d.accion === 'cerrar_app' && d.titulo) return mac.cerrarApp(d.titulo);
+    if (d.accion === 'abrir_web' && d.titulo) return mac.abrirWeb(d.titulo);
+    if (d.accion === 'volumen' && Number.isInteger(d.nivel)) return mac.volumen(d.nivel);
+    return d.respuesta;
+  }
+
+  const consulta = manejador(
+    (h) => esIntent(h, ...Object.keys(VERBOS)),
+    (h) => {
+      const dicho = Alexa.getSlotValue(h.requestEnvelope, 'texto') ?? Alexa.getSlotValue(h.requestEnvelope, 'frase');
+      if (!dicho) return decir(h, '¿Qué necesitas?');
+      const texto = VERBOS[Alexa.getIntentName(h.requestEnvelope)] + dicho;
+      const attrs = h.attributesManager.getSessionAttributes();
+      delete attrs.pendiente; // una petición nueva cancela lo que esperaba confirmación
+      const historial = attrs.historial ?? memoria.recientes();
+      const tarea = atajoLocal(texto).then(async (directa) => {
+        const atajos = directa ? [] : await mac.listarAtajos().catch(() => []);
+        const decision = directa ?? await preguntar(texto, historial, atajos, memoria.preferencias());
+        const frase = await actuar(attrs, decision, atajos, texto);
+        memoria.anotar(texto, frase);
+        attrs.historial = [...historial, { quien: 'Persona', texto }, { quien: 'Alfred', texto: frase }]
+          .slice(-MAX_TURNOS * 2);
+        return { frase, attrs };
+      });
+      return conLimite(h, guardar(h, tarea));
+    },
+  );
+
+  // Al terminar la tarea copia sus datos a la sesión y deja solo la frase.
+  function guardar(h, tarea) {
+    let actual = h;
+    const envuelta = tarea.then(({ frase, attrs }) => {
+      actual.attributesManager.setSessionAttributes(attrs);
+      return frase;
+    });
+    envuelta.usar = (nuevo) => { actual = nuevo; };
+    envuelta.datos = tarea;
+    return envuelta;
+  }
+
+  const continuar = manejador(
+    (h) => esIntent(h, 'ContinuarIntent'),
+    async (h) => {
+      const tarea = lentas.get(sesion(h));
+      if (!tarea) return decir(h, 'No tengo nada pendiente.');
+      tarea.usar(h);
+      const respuesta = await conLimite(h, tarea);
+      // Si ya había terminado, hay que copiar los datos a esta petición.
+      if (!lentas.has(sesion(h))) {
+        const datos = await tarea.datos.catch(() => null);
+        if (datos) h.attributesManager.setSessionAttributes(datos.attrs);
+      }
+      return respuesta;
+    },
+  );
+
+  // Con algo por confirmar, "sí escríbelo" o "dale" llegan como frase libre.
+  const responde = (h, patron) => tipo(h) === 'IntentRequest'
+    && Boolean(h.attributesManager.getSessionAttributes().pendiente)
+    && patron.test(String(Alexa.getSlotValue(h.requestEnvelope, 'texto') ?? Alexa.getSlotValue(h.requestEnvelope, 'frase') ?? '').trim());
+  const AFIRMA = /^(s[ií]|dale|claro|hazlo|adelante|confirmo|correcto|ok|okay)(?![a-záéíóúñ])/i;
+  const NIEGA = /^(no|cancela|d[eé]jalo)(?![a-záéíóúñ])/i;
+
+  const confirmar = manejador(
+    (h) => esIntent(h, 'AMAZON.YesIntent') || responde(h, AFIRMA),
+    async (h) => {
+      const attrs = h.attributesManager.getSessionAttributes();
+      const p = attrs.pendiente;
+      if (!p) return decir(h, 'No hay nada por confirmar.');
+      delete attrs.pendiente;
+      try {
+        if (p.accion === 'atajo') {
+          const tarea = mac.atajo(p.titulo).then((frase) => ({ frase, attrs }));
+          return conLimite(h, guardar(h, tarea));
+        }
+        if (['pulsar', 'escribir', 'tecla'].includes(p.accion)) {
+          await mac[p.accion](p.app, p.titulo);
+          return decir(h, 'Listo.');
+        }
+        if (p.accion === 'delegar') return decir(h, await mac.delegar(p.agente, p.titulo));
+        if (p.accion === 'evento') await mac.evento(p.titulo, p.inicio, p.minutos || 60);
+        else await mac.recordatorio(p.titulo, valida(p.inicio) ? p.inicio : undefined);
+        return decir(h, 'Listo.');
+      } catch (e) {
+        console.error(e.message);
+        return decir(h, 'No pude hacerlo. Revisa los permisos en la Mac.');
+      }
+    },
+  );
+
+  const negar = manejador(
+    (h) => esIntent(h, 'AMAZON.NoIntent') || responde(h, NIEGA),
+    (h) => {
+      delete h.attributesManager.getSessionAttributes().pendiente;
+      return decir(h, 'Cancelado.');
+    },
+  );
+
+  const abrir = manejador(
+    (h) => tipo(h) === 'LaunchRequest',
+    (h) => decir(h, 'A la orden. ¿Qué necesitas?'),
+  );
+  function pideSalir(h) {
+    if (!esIntent(h, ...Object.keys(VERBOS))) return false;
+    const nombre = Alexa.getIntentName(h.requestEnvelope);
+    const dicho = Alexa.getSlotValue(h.requestEnvelope, 'texto') ?? Alexa.getSlotValue(h.requestEnvelope, 'frase');
+    return dicho !== undefined && dicho !== null && esDespedida(VERBOS[nombre] + dicho);
+  }
+  const salir = manejador(
+    (h) => esIntent(h, 'AMAZON.StopIntent', 'AMAZON.CancelIntent', 'SalirIntent') || pideSalir(h),
+    (h) => h.responseBuilder.speak(conVoz('Hasta luego.')).withShouldEndSession(true).getResponse(),
+  );
+  const otra = manejador(
+    (h) => tipo(h) === 'IntentRequest',
+    (h) => decir(h, 'Empieza con: dime, abre, cierra, en la mac, recuérdame, anota, agenda, ejecuta el atajo, música, apaga, delega o cómo va.'),
+  );
+  const fin = manejador(
+    (h) => tipo(h) === 'SessionEndedRequest',
+    (h) => { lentas.delete(sesion(h)); return h.responseBuilder.getResponse(); },
+  );
+
+  const constructor = Alexa.SkillBuilders.custom()
+    .addRequestHandlers(abrir, salir, confirmar, negar, consulta, continuar, otra, fin)
+    .addErrorHandlers({
+      canHandle: () => true,
+      handle: (h, e) => { console.error(e); return decir(h, 'Hubo un problema.'); },
+    });
+  if (skillId) constructor.withSkillId(skillId);
+  return constructor.create();
+}

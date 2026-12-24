@@ -1,0 +1,6 @@
+.env
+node_modules/
+mac/Ray.app/
+*.log
+.DS_Store
+referencia-api/

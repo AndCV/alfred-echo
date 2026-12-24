@@ -1,0 +1,16 @@
+{
+  "name": "ray-echo",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file=.env src/server.js",
+    "test": "node --test",
+    "build:mac": "mkdir -p mac/Ray.app/Contents/MacOS && cp mac/Info.plist mac/Ray.app/Contents/ && swiftc -O mac/ray-mac.swift -o mac/Ray.app/Contents/MacOS/ray-mac && codesign --force --sign - mac/Ray.app"
+  },
+  "dependencies": {
+    "ask-sdk-core": "^2.14.0",
+    "ask-sdk-express-adapter": "^2.14.0",
+    "ask-sdk-model": "^1.86.0",
+    "express": "^5.3.0"
+  }
+}

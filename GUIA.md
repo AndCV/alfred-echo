@@ -1,0 +1,120 @@
+# Alfred en tu Echo: puesta en marcha
+
+Echo → Alexa → Tailscale Funnel → tu Mac → Claude (tu plan Pro) → respuesta
+
+Ejecuta los comandos en la app **Terminal**, dentro de esta carpeta:
+
+    cd alfred-echo   # la carpeta donde clonaste el proyecto
+
+## 1. Permisos de calendario y recordatorios
+
+    npm run build:mac
+    open -W mac/Ray.app --args permisos
+
+Acepta los avisos de macOS. Si no aparecen y dice "Sin permiso", revisa
+Ajustes del Sistema > Privacidad y seguridad > Calendarios y Recordatorios.
+
+La primera nota que dictes pedirá permiso para controlar la app Notas.
+
+## 2. Crear la skill
+
+1. Entra a https://developer.amazon.com/alexa/console/ask con la misma cuenta del Echo.
+2. **Create Skill**: nombre `Ray`, idioma **Español (Estados Unidos), es-US**, también en tu Echo, *Other*, modelo **Custom**,
+   alojamiento **Provision your own**, plantilla *Start from Scratch*.
+3. **Build > Interaction Model > JSON Editor**: pega `modelo-interaccion-es.json`, *Save* y *Build skill*.
+4. Copia el ID de la skill (empieza por `amzn1.ask.skill.`).
+
+## 3. Configurar y arrancar el servidor
+
+    cp .env.example .env
+    open -e .env          # pega el ID en ALEXA_SKILL_ID y guarda
+    npm start
+
+Déjalo abierto. Para apagar Ray, pulsa Control+C.
+
+## 4. Abrir el túnel
+
+    brew install --cask tailscale-app
+
+Abre Tailscale, crea tu cuenta (plan gratuito Personal) e inicia sesión. Luego, en otra ventana:
+
+    /Applications/Tailscale.app/Contents/MacOS/Tailscale funnel --bg 3939
+
+La primera vez te da un enlace para activar Funnel. Al terminar muestra una dirección
+`https://....ts.net`. Esa dirección es pública; el servidor solo acepta peticiones
+firmadas por Amazon y con el ID de tu skill.
+
+Para cerrar el túnel:
+
+    /Applications/Tailscale.app/Contents/MacOS/Tailscale funnel reset
+
+## 5. Conectar Alexa con tu Mac
+
+En la consola de Alexa, **Build > Endpoint**:
+
+- Tipo **HTTPS**, *Default Region*: tu dirección de Tailscale terminada en `/alexa`
+- Certificado: *My development endpoint has a certificate from a trusted certificate authority*
+- *Save Endpoints*
+
+En la pestaña **Test**, cambia *Off* a **Development**.
+
+## Cómo se usa
+
+"Alexa, abre Alfred", y después:
+
+| Di | Ejemplo |
+|---|---|
+| dime, pregunta, explícame, busca | "dime por qué el cielo es azul" |
+| qué tengo | "qué tengo mañana" |
+| agenda | "agenda dentista el lunes a las tres de la tarde" (responde "sí" o "no") |
+| recuérdame | "recuérdame llamar a mamá hoy a las ocho" (responde "sí" o "no") |
+| anota | "anota comprar café" |
+| abre, cierra | "abre Safari", "cierra Música" |
+| en la mac | "en la mac pon el volumen en treinta" |
+| ejecuta el atajo | "ejecuta el atajo Buenos días" |
+| música | "música reproducir", "música pausar", "música siguiente", "música anterior" |
+| apaga | "apaga la pantalla" |
+| delega | "delega a Codex preparar un informe sobre energía solar" |
+| cómo va | "cómo va la tarea" |
+| continuar | cuando diga que sigue trabajando |
+| Alexa, para | salir |
+
+## Memoria y órdenes rápidas
+
+Di "aprende que me gustan las respuestas cortas" para guardar una preferencia.
+Alfred recuerda las últimas conversaciones en `~/Ray/memoria.json`; borra ese archivo para que olvide.
+Abrir y cerrar apps, música, volumen y apagar pantalla no pasan por Claude: son casi inmediatos.
+
+## Pantalla
+
+- "qué ves en mi pantalla": toma una captura, la envía a Claude y la borra. Puede pedir "continuar".
+- "escribe hola": escribe directamente. "pulsa Aceptar", "baja la página": pide "sí" antes.
+- Escribe en cualquier app, pero nunca pulsa intro por sí mismo al escribir.
+- En Terminal, editores, Claude, ajustes y gestores de contraseñas no hace clics ni pulsa teclas.
+- Para salir: "apágate", "salte de alfred" o "desconéctate de alfred".
+
+Permisos (Ajustes del Sistema > Privacidad y seguridad): activa **Ray** en *Grabación de pantalla*
+y en *Accesibilidad*. Cualquiera cerca del Echo puede preguntar qué hay en tu pantalla.
+
+## Ten en cuenta
+
+- Con la Mac en reposo, Alexa funciona normal y solo "ray" da error.
+- Cualquiera cerca del Echo puede oír tu agenda o pedirle cosas.
+- Cada petición gasta parte del límite de tu plan Pro.
+- Ray envía a Claude los nombres de tus atajos para elegir entre los instalados.
+  Antes de responder «sí», comprueba el nombre. Un atajo puede enviar mensajes.
+  Música puede pedir permiso de automatización la primera vez.
+- Para delegar, instala e inicia sesión en Claude Code o Codex según corresponda.
+  Si omites el agente, Ray elige Claude. Escucha el agente y la tarea antes de
+  confirmar. Los agentes pueden crear y editar archivos. Claude puede buscar
+  en internet y Codex puede ejecutar comandos dentro de su entorno restringido.
+- Ray acepta una tarea a la vez, con un máximo de 15 minutos. Al terminar,
+  muestra una notificación y deja el resultado en `~/Ray/tareas/<fecha-hora>/resultado.md`.
+  «Cómo va la tarea» lee el estado y, si terminó bien, el inicio del resultado.
+  El estado se pierde al reiniciar el servidor. Los archivos se conservan.
+- Uso solo personal: no compartas la skill, porque funciona con tu suscripción.
+
+## Desarrollo
+
+    npm test              # pruebas de la skill
+    npm run build:mac     # recompila el ayudante de calendario

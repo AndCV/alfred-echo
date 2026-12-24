@@ -1,0 +1,123 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { crearSkill } from '../src/skill.js';
+
+function montar(preguntar, opciones = {}) {
+  const hechos = [];
+  const mac = {
+    listarAtajos: async () => ['Café de mañana'],
+    atajo: async (nombre) => { hechos.push(['atajo', nombre]); return 'Hecho.'; },
+    delegar: (agente, tarea) => { hechos.push([agente, tarea]); return 'Inicié la tarea.'; },
+    estadoTarea: () => 'La tarea sigue en curso.',
+    musica: (orden) => { hechos.push(['musica', orden]); return 'Hecho.'; },
+    apagarPantalla: () => { hechos.push(['pantalla']); return 'Pantalla apagada.'; },
+    agenda: async () => [{ titulo: 'Reunión', inicio: '2026-12-24T09:00:00', todoElDia: false }],
+    evento: async (...a) => hechos.push(['evento', ...a]),
+    recordatorio: async (...a) => hechos.push(['recordatorio', ...a]),
+    nota: async (...a) => hechos.push(['nota', ...a]),
+  };
+  const skill = crearSkill({ preguntar, mac, ...opciones });
+  let attributes = {};
+  const enviar = async (nombre, texto) => {
+    const r = await skill.invoke({
+      version: '1.0',
+      session: { new: false, sessionId: 's1', attributes, application: { applicationId: 'x' }, user: { userId: 'u' } },
+      context: { System: { application: { applicationId: 'x' }, user: { userId: 'u' }, device: { supportedInterfaces: {} } } },
+      request: {
+        type: 'IntentRequest', requestId: 'r', timestamp: new Date().toISOString(), locale: 'es-US',
+        intent: { name: nombre, slots: texto ? { texto: { name: 'texto', value: texto } } : {} },
+      },
+    });
+    attributes = r.sessionAttributes ?? {};
+    return r.response.outputSpeech.ssml;
+  };
+  return { enviar, hechos };
+}
+const evento = { accion: 'evento', respuesta: '', titulo: 'Dentista', inicio: '2026-12-28T15:00', minutos: 30 };
+
+test('un evento no se crea hasta decir que sí', async () => {
+  const { enviar, hechos } = montar(async () => evento);
+  assert.match(await enviar('AgendarIntent', 'dentista el lunes a las tres'), /¿Agendo Dentista/);
+  assert.equal(hechos.length, 0);
+  assert.match(await enviar('AMAZON.YesIntent'), /Listo/);
+  assert.deepEqual(hechos, [['evento', 'Dentista', '2026-12-28T15:00', 30]]);
+});
+
+test('con un no, no se crea nada', async () => {
+  const { enviar, hechos } = montar(async () => evento);
+  await enviar('AgendarIntent', 'dentista');
+  await enviar('AMAZON.NoIntent');
+  await enviar('AMAZON.YesIntent');
+  assert.equal(hechos.length, 0);
+});
+
+test('devuelve a Claude el verbo que Alexa quita', async () => {
+  let visto;
+  const { enviar, hechos } = montar(async (t) => { visto = t; return { accion: 'nota', respuesta: '', titulo: 'comprar pan' }; });
+  assert.match(await enviar('AnotarIntent', 'comprar pan'), /Anotado/);
+  assert.equal(visto, 'Anota comprar pan');
+  assert.deepEqual(hechos, [['nota', 'comprar pan']]);
+});
+
+test('lee la agenda', async () => {
+  const { enviar } = montar(async () => ({ accion: 'agenda', respuesta: '', inicio: '2026-12-24T00:00', fin: '2026-12-24T23:59' }));
+  assert.match(await enviar('AgendaIntent', 'mañana'), /Tienes Reunión/);
+});
+
+test('una respuesta lenta se recoge con continuar y conserva la confirmación', async () => {
+  const { enviar, hechos } = montar(() => new Promise((r) => setTimeout(() => r(evento), 60)), { limiteMs: 20 });
+  assert.match(await enviar('AgendarIntent', 'dentista'), /continuar/);
+  await new Promise((r) => setTimeout(r, 80));
+  assert.match(await enviar('ContinuarIntent'), /¿Agendo/);
+  await enviar('AMAZON.YesIntent');
+  assert.equal(hechos.length, 1);
+});
+
+test('un fallo de Claude se dice sin romper la sesión', async () => {
+  const { enviar } = montar(async () => { throw new Error('sin red (esperado en esta prueba)'); });
+  assert.match(await enviar('PreguntaIntent', 'hola'), /No pude/);
+});
+
+test('confirma el nombre instalado del atajo antes de ejecutarlo', async () => {
+  const { enviar, hechos } = montar(async (texto, historial, atajos) => {
+    assert.deepEqual(atajos, ['Café de mañana']);
+    return { accion: 'atajo', titulo: 'CAFE DE MANANA' };
+  });
+  assert.match(await enviar('AtajoIntent', 'cafe de mañana'), /¿Ejecuto el atajo Café de mañana/);
+  assert.deepEqual(hechos, []);
+  await enviar('AMAZON.YesIntent');
+  assert.deepEqual(hechos, [['atajo', 'Café de mañana']]);
+});
+
+test('un atajo inexistente no se puede confirmar', async () => {
+  const { enviar, hechos } = montar(async () => ({ accion: 'atajo', titulo: 'Café de mañana!' }));
+  assert.match(await enviar('AtajoIntent', 'otro'), /No encontré/);
+  await enviar('AMAZON.YesIntent');
+  assert.deepEqual(hechos, []);
+});
+
+for (const agente of [undefined, 'codex']) {
+  test('confirma agente y tarea para ' + (agente ?? 'claude'), async () => {
+    const titulo = 'comparar precios';
+    const { enviar, hechos } = montar(async () => ({ accion: 'delegar', agente, titulo }));
+    assert.match(await enviar('DelegarIntent', titulo), agente ? /Codex.*comparar precios/ : /Claude.*comparar precios/);
+    assert.deepEqual(hechos, []);
+    await enviar('AMAZON.YesIntent');
+    await enviar('AMAZON.YesIntent');
+    assert.deepEqual(hechos, [[agente ?? 'claude', titulo]]);
+  });
+}
+
+test('consulta el estado sin volver a delegar', async () => {
+  const { enviar } = montar(async () => ({ accion: 'estado_tarea' }));
+  assert.match(await enviar('EstadoTareaIntent', 'la tarea'), /en curso/);
+});
+
+test('controla Música y apaga la pantalla sin confirmación', async () => {
+  const { enviar, hechos } = montar(async (texto) => texto === 'Apaga la pantalla'
+    ? { accion: 'apagar_pantalla' }
+    : { accion: 'musica', titulo: 'pausar' });
+  await enviar('MusicaIntent', 'pausar');
+  await enviar('ApagarIntent', 'la pantalla');
+  assert.deepEqual(hechos, [['musica', 'pausar'], ['pantalla']]);
+});
