@@ -95,7 +95,10 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
       console.error(resultado.e.message);
       return decir(h, 'No pude completar eso. Revisa el registro en la Mac.');
     }
-    if ((await tarea.datos).fin) return despedir(h, resultado.r);
+    if ((await tarea.datos).fin) {
+      mac.reposar(); // se duerme unos segundos después, cuando la respuesta ya salió
+      return despedir(h, resultado.r);
+    }
     return decir(h, resultado.r);
   }
 
@@ -151,10 +154,7 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
     }
     if (d.accion === 'musica') return mac.musica(d.titulo);
     if (d.accion === 'apagar_pantalla') return mac.apagarPantalla();
-    if (d.accion === 'reposo') {
-      await mac.apagarPantalla();
-      return 'Listo. Hasta luego.';
-    }
+    if (d.accion === 'reposo') return 'Listo. Hasta luego.'; // el reposo empieza al entregar la respuesta
     if (d.accion === 'estado_tarea') return mac.estadoTarea();
     if (d.accion === 'agenda' && valida(d.inicio) && valida(d.fin)) {
       return leerAgenda(await mac.agenda(d.inicio, d.fin));
@@ -324,6 +324,8 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
       // Si Alexa rechazó una respuesta, aquí llega el motivo.
       const { error } = h.requestEnvelope.request;
       if (error) console.error(`Alexa cerró la sesión: ${error.type}: ${error.message}`);
+      // Pidió reposo, Claude tardó y no llegó a decir "continuar": se cumple igual.
+      lentas.get(sesion(h))?.datos.then(({ fin: reposo }) => { if (reposo) mac.reposar(); }, () => {});
       lentas.delete(sesion(h));
       return h.responseBuilder.getResponse();
     },

@@ -152,6 +152,12 @@ export const mac = {
     await correr('pmset', ['displaysleepnow']);
     return 'Listo.';
   },
+  // Reposo completo. Espera a que la respuesta llegue al Echo: al dormirse se corta el túnel.
+  reposar: (esperaMs = 5000) => {
+    setTimeout(() => {
+      correr('pmset', ['sleepnow']).catch((e) => console.error(`No se pudo poner en reposo: ${e.message}`));
+    }, esperaMs);
+  },
   abrirChats: async () => {
     const abiertas = [];
     for (const nombre of ['WhatsApp', 'Telegram', 'Messages', 'Microsoft Teams', 'Slack', 'Discord']) {
