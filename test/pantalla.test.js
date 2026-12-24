@@ -17,7 +17,7 @@ test('elige el elemento más parecido', () => {
 test('no pulsa nada sin un sí', async () => {
   const hechos = [];
   const mac = {
-    listarAtajos: async () => [], elementos: async () => ({ app: 'Safari', nombres: ['Enviar'] }),
+    listarAtajos: async () => [], elementos: async () => ({ app: 'Safari', delicada: true, nombres: ['Enviar'] }),
     pulsar: async (...a) => hechos.push(a),
   };
   const skill = crearSkill({ mac, preguntar: async () => ({ accion: 'pulsar', titulo: 'enviar', respuesta: '' }) });
@@ -32,7 +32,7 @@ test('no pulsa nada sin un sí', async () => {
     attributes = r.sessionAttributes ?? {};
     return r.response;
   };
-  assert.match((await enviar('LibreIntent', 'pulsa enviar')).outputSpeech.ssml, /¿Pulso Enviar\?/);
+  assert.match((await enviar('LibreIntent', 'pulsa enviar')).outputSpeech.ssml, /¿Pulso Enviar en Safari\?/);
   assert.equal(hechos.length, 0);
   await enviar('AMAZON.YesIntent');
   assert.deepEqual(hechos, [['Safari', 'Enviar']]);
@@ -43,7 +43,7 @@ test('escribe sin preguntar y entiende "sí hazlo" como confirmación', async ()
   const hechos = [];
   const mac = {
     listarAtajos: async () => [], frente: async () => 'Notes', escribir: async (...a) => hechos.push(a),
-    elementos: async () => ({ app: 'Notes', nombres: ['Enviar'] }), pulsar: async (...a) => hechos.push(a),
+    elementos: async () => ({ app: 'Notes', delicada: true, nombres: ['Enviar'] }), pulsar: async (...a) => hechos.push(a),
   };
   const skill = crearSkill({ mac, preguntar: async (t) => ({ accion: t.startsWith('Escribe') ? 'escribir' : 'pulsar', titulo: t.startsWith('Escribe') ? 'hola' : 'enviar', respuesta: '' }) });
   let attributes = {};
@@ -57,8 +57,8 @@ test('escribe sin preguntar y entiende "sí hazlo" como confirmación', async ()
     attributes = r.sessionAttributes ?? {};
     return r.response.outputSpeech.ssml;
   };
-  assert.match(await enviar('Escribe hola'), />Listo\.</);
+  assert.match(await enviar('Escribe hola'), />Listo\./);
   await enviar('pulsa enviar');
-  assert.match(await enviar('sí hazlo'), />Listo\.</);
+  assert.match(await enviar('sí hazlo'), />Listo\./);
   assert.deepEqual(hechos, [['Notes', 'hola'], ['Notes', 'Enviar']]);
 });

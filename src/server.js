@@ -1,7 +1,7 @@
 import express from 'express';
 import { ExpressAdapter } from 'ask-sdk-express-adapter';
 import { crearSkill } from './skill.js';
-import { preguntar } from './claude.js';
+import { preguntar, resumirEstilo } from './claude.js';
 import { mac } from './mac.js';
 import { crearMemoria } from './memoria.js';
 import { rapido } from './rapido.js';
@@ -16,10 +16,10 @@ const skill = crearSkill({
   skillId: ALEXA_SKILL_ID,
   mac,
   voz: VOZ ?? 'Miguel',
-  memoria: crearMemoria(),
+  memoria: crearMemoria(undefined, { resumir: resumirEstilo }),
   atajoLocal: rapido,
-  preguntar: (texto, historial, atajos, preferencias) =>
-    preguntar(texto, historial, { atajos, preferencias, modelo: MODELO || undefined }),
+  preguntar: (texto, historial, atajos, preferencias, perfil) =>
+    preguntar(texto, historial, { atajos, preferencias, perfil, modelo: MODELO || undefined }),
 });
 
 const app = express();

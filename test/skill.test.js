@@ -121,3 +121,36 @@ test('controla Música y apaga la pantalla sin confirmación', async () => {
   await enviar('ApagarIntent', 'la pantalla');
   assert.deepEqual(hechos, [['musica', 'pausar'], ['pantalla']]);
 });
+
+for (const delicada of [false, true]) {
+  test(`un atajo de teclado ${delicada ? 'pide sí en una app delicada' : 'se pulsa directo en una app normal'}`, async () => {
+    const hechos = [];
+    const mac = {
+      listarAtajos: async () => [],
+      activa: async () => ({ app: 'Code', delicada }),
+      tecla: async (...a) => hechos.push(a),
+    };
+    const skill = crearSkill({ mac, preguntar: async () => ({ accion: 'tecla', titulo: 'comando+s' }) });
+    const r = await skill.invoke({
+      version: '1.0',
+      session: { new: false, sessionId: 's', attributes: {}, application: { applicationId: 'x' }, user: { userId: 'u' } },
+      context: { System: { application: { applicationId: 'x' }, user: { userId: 'u' }, device: { supportedInterfaces: {} } } },
+      request: { type: 'IntentRequest', requestId: 'r', timestamp: new Date().toISOString(), locale: 'es-US',
+        intent: { name: 'PreguntaIntent', slots: { texto: { name: 'texto', value: 'guarda' } } } },
+    });
+    assert.equal(hechos.length, delicada ? 0 : 1);
+    assert.match(r.response.outputSpeech.ssml, delicada ? /¿Presiono comando\+s en Code\?/ : /Listo/);
+  });
+}
+
+test('la repregunta deja la sesión en espera unos 90 segundos', async () => {
+  const skill = crearSkill({ mac: {}, preguntar: async () => ({}) });
+  const r = await skill.invoke({
+    version: '1.0',
+    session: { new: true, sessionId: 's', attributes: {}, application: { applicationId: 'x' }, user: { userId: 'u' } },
+    context: { System: { application: { applicationId: 'x' }, user: { userId: 'u' }, device: { supportedInterfaces: {} } } },
+    request: { type: 'LaunchRequest', requestId: 'r', timestamp: new Date().toISOString(), locale: 'es-US' },
+  });
+  assert.equal(r.response.reprompt.outputSpeech.ssml.match(/<break time="10s"\/>/g).length, 9);
+  assert.equal(r.response.shouldEndSession, false);
+});

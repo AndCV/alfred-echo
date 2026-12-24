@@ -25,8 +25,8 @@ de desarrollador de Amazon. Los pasos están en [GUIA.md](GUIA.md).
 - **Es una puerta a tu Mac por voz.** Cualquiera cerca del Echo puede oír tu agenda o tu
   pantalla, escribir donde esté el cursor o pedir acciones.
 - El servidor solo acepta peticiones firmadas por Amazon y con el ID de tu skill.
-- Los clics, teclas, eventos, recordatorios, Atajos y tareas delegadas piden confirmación;
-  escribir, abrir o cerrar apps y el volumen no.
+- Controla cualquier app. Piden confirmación los eventos, recordatorios, Atajos, tareas delegadas, borrar o salir
+  con el teclado, y los clics y teclas en Terminal, editores, ajustes y gestores de contraseñas; lo demás no.
 - Es para uso personal: funciona con tu suscripción, así que no compartas tu skill.
 
 ## Estado

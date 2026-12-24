@@ -37,6 +37,8 @@ const CARPETAS = ['/Applications', '/Applications/Utilities', '/System/Applicati
 const NO_CERRAR = ['tailscale', 'terminal', 'claude', 'finder'];
 const normal = (t) => t.normalize('NFD').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
 
+const APODOS = { vscode: 'visualstudiocode', vsc: 'visualstudiocode', visualstudio: 'visualstudiocode', code: 'visualstudiocode' };
+
 // Solo se aceptan aplicaciones instaladas; lo dictado nunca llega a una terminal.
 export async function buscarApp(nombre, carpetas = CARPETAS) {
   const apps = [];
@@ -44,7 +46,7 @@ export async function buscarApp(nombre, carpetas = CARPETAS) {
     const archivos = await readdir(carpeta).catch(() => []);
     for (const a of archivos) if (a.endsWith('.app')) apps.push({ nombre: a.slice(0, -4), ruta: join(carpeta, a) });
   }
-  const buscado = normal(nombre);
+  const buscado = APODOS[normal(nombre)] ?? normal(nombre);
   if (!buscado) return null;
   return apps.find((a) => normal(a.nombre) === buscado)
     ?? apps.find((a) => normal(a.nombre).endsWith(buscado)) // "Chrome" -> "Google Chrome"
@@ -86,6 +88,7 @@ export const mac = {
   ...crearAgentes(),
   frente: async () => (await rayMac('frente')).trim(),
   elementos: async () => JSON.parse(await rayMac('elementos')),
+  activa: async () => JSON.parse(await rayMac('activa')),
   pulsar: (app, nombre) => rayMac('pulsar', app, nombre),
   escribir: (app, texto) => rayMac('escribir', app, texto),
   tecla: (app, tecla) => rayMac('tecla', app, tecla),

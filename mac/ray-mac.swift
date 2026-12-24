@@ -28,21 +28,19 @@ func pedirAcceso(_ tipo: EKEntityType) {
     if !permitido { salir("Sin permiso. Actívalo en Ajustes del Sistema > Privacidad y seguridad.") }
 }
 
-// Apps donde un clic o un texto equivale a ejecutar órdenes o tocar claves.
-let prohibidas = ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp",
+// Apps donde un clic o una tecla puede ejecutar órdenes o tocar claves: ahí se pide "sí" antes.
+let delicadas = ["com.apple.Terminal", "com.googlecode.iterm2", "com.mitchellh.ghostty", "dev.warp",
     "com.microsoft.VSCode", "com.anthropic", "com.openai", "com.apple.ScriptEditor2",
     "com.apple.systempreferences", "com.apple.keychainaccess", "com.apple.Passwords", "com.1password", "com.agilebits"]
 
 func esDelicada(_ app: NSRunningApplication) -> Bool {
-    prohibidas.contains { app.bundleIdentifier?.hasPrefix($0) == true }
+    delicadas.contains { app.bundleIdentifier?.hasPrefix($0) == true }
 }
-// Escribir se permite en cualquier app; pulsar botones y teclas, no en las delicadas.
-func appAlFrente(soloEscribir: Bool = false) -> NSRunningApplication {
+func appAlFrente() -> NSRunningApplication {
     if !AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) {
         salir("Sin permiso de Accesibilidad.")
     }
-    guard let app = NSWorkspace.shared.frontmostApplication, let id = app.bundleIdentifier else { salir("No hay ninguna app al frente.") }
-    if !soloEscribir && prohibidas.contains(where: { id.hasPrefix($0) }) { salir("PROHIBIDA \(app.localizedName ?? id)") }
+    guard let app = NSWorkspace.shared.frontmostApplication, app.bundleIdentifier != nil else { salir("No hay ninguna app al frente.") }
     return app
 }
 func atributo(_ e: AXUIElement, _ nombre: String) -> CFTypeRef? {
@@ -52,6 +50,8 @@ func atributo(_ e: AXUIElement, _ nombre: String) -> CFTypeRef? {
 // Elementos pulsables de la ventana activa, con su nombre visible.
 func pulsables(_ app: NSRunningApplication) -> [(String, AXUIElement)] {
     let raiz = AXUIElementCreateApplication(app.processIdentifier)
+    // VS Code y otras apps Electron solo exponen sus botones si se les pide.
+    AXUIElementSetAttributeValue(raiz, "AXManualAccessibility" as CFString, kCFBooleanTrue)
     guard let ventana = atributo(raiz, kAXFocusedWindowAttribute) else { return [] }
     var cola = [ventana as! AXUIElement], lista: [(String, AXUIElement)] = [], vistos = 0
     while !cola.isEmpty && vistos < 3000 {
@@ -67,9 +67,10 @@ func pulsables(_ app: NSRunningApplication) -> [(String, AXUIElement)] {
     }
     return lista
 }
-func teclear(_ codigo: CGKeyCode, _ texto: String? = nil) {
+func teclear(_ codigo: CGKeyCode, _ texto: String? = nil, _ marcas: CGEventFlags = []) {
     for abajo in [true, false] {
         let ev = CGEvent(keyboardEventSource: nil, virtualKey: codigo, keyDown: abajo)
+        ev?.flags = marcas
         if let t = texto { let u = Array(t.utf16); ev?.keyboardSetUnicodeString(stringLength: u.count, unicodeString: u) }
         ev?.post(tap: .cghidEventTap)
         usleep(8000)
@@ -85,17 +86,21 @@ case "captura" where args.count == 2:
     try p.run(); p.waitUntilExit()
 case "elementos":
     let app = appAlFrente()
-    let datos: [String: Any] = ["app": app.localizedName ?? "", "nombres": pulsables(app).map { $0.0 }]
+    let datos: [String: Any] = ["app": app.localizedName ?? "", "delicada": esDelicada(app), "nombres": pulsables(app).map { $0.0 }]
     print(String(data: try JSONSerialization.data(withJSONObject: datos), encoding: .utf8)!)
 case "pulsar" where args.count == 3:
     let app = appAlFrente()
     if app.localizedName != args[1] { salir("La app al frente cambió.") }
     guard let objetivo = pulsables(app).first(where: { $0.0 == args[2] }) else { salir("Ya no veo ese elemento.") }
     AXUIElementPerformAction(objetivo.1, kAXPressAction as CFString)
+case "activa":
+    let app = appAlFrente()
+    let datos: [String: Any] = ["app": app.localizedName ?? "", "delicada": esDelicada(app)]
+    print(String(data: try JSONSerialization.data(withJSONObject: datos), encoding: .utf8)!)
 case "frente":
-    print(appAlFrente(soloEscribir: true).localizedName ?? "")
+    print(appAlFrente().localizedName ?? "")
 case "escribir" where args.count == 3:
-    let app = appAlFrente(soloEscribir: true)
+    let app = appAlFrente()
     if app.localizedName != args[1] { salir("La app al frente cambió.") }
     // Sin saltos de línea ni caracteres de control: escribir nunca envía ni ejecuta nada.
     let texto = String(String.UnicodeScalarView(args[2].unicodeScalars.filter {
@@ -105,9 +110,22 @@ case "escribir" where args.count == 3:
     for c in texto { teclear(0, String(c)) }
 case "tecla" where args.count == 3:
     if appAlFrente().localizedName != args[1] { salir("La app al frente cambió.") }
-    let teclas: [String: CGKeyCode] = ["intro": 36, "tabulador": 48, "escape": 53, "arriba": 116, "abajo": 121]
-    guard let codigo = teclas[args[2]] else { salir("Tecla no permitida.") }
-    teclear(codigo)
+    // Una tecla o una combinación como "comando+mayus+p".
+    let teclas: [String: CGKeyCode] = ["intro": 36, "tabulador": 48, "escape": 53, "espacio": 49, "borrar": 51,
+        "arriba": 126, "abajo": 125, "izquierda": 123, "derecha": 124, "pagina_arriba": 116, "pagina_abajo": 121,
+        "a": 0, "b": 11, "c": 8, "d": 2, "e": 14, "f": 3, "g": 5, "h": 4, "i": 34, "j": 38, "k": 40, "l": 37,
+        "m": 46, "n": 45, "o": 31, "p": 35, "q": 12, "r": 15, "s": 1, "t": 17, "u": 32, "v": 9, "w": 13,
+        "x": 7, "y": 16, "z": 6, "0": 29, "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26, "8": 28, "9": 25]
+    let modificadores: [String: CGEventFlags] = ["comando": .maskCommand, "mayus": .maskShift,
+        "opcion": .maskAlternate, "control": .maskControl]
+    var partes = args[2].lowercased().split(separator: "+").map(String.init)
+    guard let ultima = partes.popLast(), let codigo = teclas[ultima] else { salir("Tecla no permitida.") }
+    var marcas: CGEventFlags = []
+    for p in partes {
+        guard let m = modificadores[p] else { salir("Tecla no permitida.") }
+        marcas.insert(m)
+    }
+    teclear(codigo, nil, marcas)
 case "agenda" where args.count == 3:
     pedirAcceso(.event)
     let filtro = store.predicateForEvents(withStart: fecha(args[1]), end: fecha(args[2]), calendars: nil)

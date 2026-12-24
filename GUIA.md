@@ -88,9 +88,14 @@ Abrir y cerrar apps, música, volumen y apagar pantalla no pasan por Claude: son
 ## Pantalla
 
 - "qué ves en mi pantalla": toma una captura, la envía a Claude y la borra. Puede pedir "continuar".
-- "escribe hola": escribe directamente. "pulsa Aceptar", "baja la página": pide "sí" antes.
+- "escribe hola": escribe directamente. "pulsa Aceptar", "baja la página": directo, salvo en las apps delicadas.
 - Escribe en cualquier app, pero nunca pulsa intro por sí mismo al escribir.
-- En Terminal, editores, Claude, ajustes y gestores de contraseñas no hace clics ni pulsa teclas.
+- En Terminal, editores (VS Code incluido), Claude, ajustes y gestores de contraseñas pide "sí" antes de un clic o una tecla.
+- Atajos de teclado: "dime guarda el archivo", "dime abre la paleta de comandos". Actúan sobre la app que está al frente.
+- En espera: tras responder, Alfred mantiene la sesión abierta cerca de minuto y medio. Puede hablarle
+  enseguida o, ya en silencio, con "Alexa, ...". Mientras tanto, lo que diga a Alexa le llega a Alfred.
+- Estilo: cada 12 frases Claude resume cómo habla usted y lo guarda en `~/Ray/memoria.json` (campo `perfil`).
+  El dictado no se usa. Alfred solo recibe texto: no oye el tono de voz.
 - Para salir: "apágate", "salte de alfred" o "desconéctate de alfred".
 
 Permisos (Ajustes del Sistema > Privacidad y seguridad): activa **Ray** en *Grabación de pantalla*

@@ -22,6 +22,15 @@ const VERBOS = {
   EscribirIntent: 'Escribe ',
 };
 const MAX_TURNOS = 6;
+// Segundos de silencio antes de repreguntar, para que la sesión siga abierta mientras trabajas.
+// Durante el silencio el micrófono está cerrado: se habla diciendo "Alexa, ...".
+const ESPERA_S = 90;
+// Las confirmaciones cortas, con algo de sarcasmo.
+const LISTOS = ['Listo. De nada.', 'Listo. Qué difícil, casi sudo.', 'Listo, su majestad.',
+  'Listo. Otra hazaña para mi currículum.', 'Listo. Sus dedos pueden seguir descansando.'];
+const SALUDOS = ['A la orden. ¿Qué se le ofrece ahora?', 'Aquí estoy, como si tuviera otra opción. Dígame.',
+  'Alfred al servicio. Sorpréndame.'];
+const alAzar = (lista) => lista[Math.floor(Math.random() * lista.length)];
 
 // "apágate", "salte de alfred", "cierra alfred"... terminan la conversación.
 const SALIR = /^(?:apágate|apaga|salte|sal|salir|desconéctate|desconecta|desconectar|cierra|ciérrate|adiós|hasta luego)(?: (?:de |a )?alfred)?$/;
@@ -47,15 +56,18 @@ function leerAgenda(eventos) {
   return `Tienes ${lista.join('; ')}.${resto}`;
 }
 
-const SIN_MEMORIA = { preferencias: () => [], recientes: () => [], aprender() {}, anotar() {} };
+const SIN_MEMORIA = { preferencias: () => [], recientes: () => [], perfil: () => '', aprender() {}, anotar() {} };
 
-export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs = LIMITE_MS, memoria = SIN_MEMORIA, atajoLocal = async () => null }) {
+export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs = LIMITE_MS, esperaS = ESPERA_S, memoria = SIN_MEMORIA, atajoLocal = async () => null }) {
   const lentas = new Map(); // sessionId -> respuesta de Claude todavía en camino
 
   // Voces de Amazon Polly en español: Miguel, Lupe, Penelope, Mia, Enrique, Lucia, Conchita.
   const conVoz = (t) => (voz ? `<voice name="${voz}">${t}</voice>` : t);
+  // Alexa admite como mucho 10 s por pausa, así que se encadenan varias.
+  const silencio = '<break time="10s"/>'.repeat(Math.round(esperaS / 10));
   const decir = (h, texto) =>
-    h.responseBuilder.speak(conVoz(paraVoz(texto))).reprompt(conVoz('¿Sí?')).getResponse();
+    h.responseBuilder.speak(conVoz(paraVoz(texto === 'Listo.' ? alAzar(LISTOS) : texto)))
+      .reprompt(conVoz(`${silencio}¿Sigue ahí?`)).getResponse();
   const tipo = (h) => Alexa.getRequestType(h.requestEnvelope);
   const esIntent = (h, ...nombres) =>
     tipo(h) === 'IntentRequest' && nombres.includes(Alexa.getIntentName(h.requestEnvelope));
@@ -80,7 +92,7 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
     return decir(h, resultado.r);
   }
 
-  // Clics y texto en la app activa: siempre se confirman antes.
+  // Clics, teclas y texto en la app activa. En las apps delicadas, clics y teclas piden "sí".
   async function prepararPantalla(attrs, d) {
     if (d.accion === 'escribir') {
       const app = await mac.frente();
@@ -92,22 +104,20 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
       }
       return 'Listo.';
     }
-    let pantalla;
-    try {
-      pantalla = await mac.elementos();
-    } catch (e) {
-      if (e.message.startsWith('PROHIBIDA ')) return `No controlo ${e.message.slice(10)}.`;
-      throw e;
-    }
-    const { app, nombres } = pantalla;
     let titulo = d.titulo;
+    const { app, delicada, nombres } = d.accion === 'pulsar' ? await mac.elementos() : await mac.activa();
     if (d.accion === 'pulsar') {
       titulo = buscarElemento(d.titulo, nombres);
       if (!titulo) return `No veo ${d.titulo} en ${app}.`;
     }
+    // Borrar o cerrar de golpe no se deshace fácil: también se confirma.
+    const destructiva = d.accion === 'tecla' && /borrar|comando\+(?:.*\+)?q$/.test(titulo);
+    if (!delicada && !destructiva) {
+      await mac[d.accion](app, titulo);
+      return 'Listo.';
+    }
     attrs.pendiente = { accion: d.accion, titulo, app };
-    const verbo = { pulsar: 'Pulso', tecla: 'Presiono la tecla' }[d.accion];
-    return `¿${verbo} ${titulo}?`;
+    return `¿${d.accion === 'pulsar' ? 'Pulso' : 'Presiono'} ${titulo} en ${app}?`;
   }
 
   // Convierte lo que decidió Claude en una frase, ejecutando lo que no necesita confirmación.
@@ -168,7 +178,7 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
       const historial = attrs.historial ?? memoria.recientes();
       const tarea = atajoLocal(texto).then(async (directa) => {
         const atajos = directa ? [] : await mac.listarAtajos().catch(() => []);
-        const decision = directa ?? await preguntar(texto, historial, atajos, memoria.preferencias());
+        const decision = directa ?? await preguntar(texto, historial, atajos, memoria.preferencias(), memoria.perfil());
         const frase = await actuar(attrs, decision, atajos, texto);
         memoria.anotar(texto, frase);
         attrs.historial = [...historial, { quien: 'Persona', texto }, { quien: 'Alfred', texto: frase }]
@@ -251,7 +261,7 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
 
   const abrir = manejador(
     (h) => tipo(h) === 'LaunchRequest',
-    (h) => decir(h, 'A la orden. ¿Qué necesitas?'),
+    (h) => decir(h, alAzar(SALUDOS)),
   );
   function pideSalir(h) {
     if (!esIntent(h, ...Object.keys(VERBOS))) return false;
