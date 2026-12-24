@@ -13,7 +13,7 @@ const POR_DEFECTO = {
   ciudades: [{ nombre: 'San José', lat: 9.933, lon: -84.083 }],
   zona: 'America/Costa_Rica',
   minutosEntreReportes: 30,
-  hablar: true,
+  hablar: false, // la Mac no habla sola: lo lee Alfred cuando se le pide
   voz: 'Paulina',
 };
 

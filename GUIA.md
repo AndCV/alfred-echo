@@ -115,12 +115,12 @@ y en *Accesibilidad*. Cualquiera cerca del Echo puede preguntar qué hay en tu p
     ./scripts/instalar-reporte.sh quitar   # desactivar
 
 Incluye el dólar (Hacienda), el combustible (RECOPE, Costa Rica), el clima y noticias de IA.
-Sale al iniciar sesión y al despertar la Mac, como máximo cada 30 minutos: se abre en TextEdit
-y se lee en voz alta. Las ciudades y opciones van en `~/Ray/reporte.json`:
+Sale al iniciar sesión y al despertar la Mac, como máximo cada 30 minutos: se abre en TextEdit,
+sin voz. Para oírlo, abra Alfred y diga "mi reporte". Con `"hablar":true` la Mac lo lee sola. Las ciudades y opciones van en `~/Ray/reporte.json`:
 
-    {"ciudades":[{"nombre":"San José","lat":9.933,"lon":-84.083}],"hablar":true,"minutosEntreReportes":30}
+    {"ciudades":[{"nombre":"San José","lat":9.933,"lon":-84.083}],"hablar":false,"minutosEntreReportes":30}
 
-Dentro de Alfred, "mi reporte" lo vuelve a leer y "abre mis chats" abre las apps de mensajería.
+Dentro de Alfred, "mi reporte" lo lee y "abre mis chats" abre las apps de mensajería.
 
 ## Arranque automático
 
