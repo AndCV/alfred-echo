@@ -143,7 +143,7 @@ for (const delicada of [false, true]) {
   });
 }
 
-test('la repregunta deja la sesión en espera unos 90 segundos', async () => {
+test('la repregunta espera sin pasar de los 10 s de silencio que admite Alexa', async () => {
   const skill = crearSkill({ mac: {}, preguntar: async () => ({}) });
   const r = await skill.invoke({
     version: '1.0',
@@ -151,6 +151,6 @@ test('la repregunta deja la sesión en espera unos 90 segundos', async () => {
     context: { System: { application: { applicationId: 'x' }, user: { userId: 'u' }, device: { supportedInterfaces: {} } } },
     request: { type: 'LaunchRequest', requestId: 'r', timestamp: new Date().toISOString(), locale: 'es-US' },
   });
-  assert.equal(r.response.reprompt.outputSpeech.ssml.match(/<break time="10s"\/>/g).length, 9);
+  assert.equal(r.response.reprompt.outputSpeech.ssml.match(/<break time="10s"\/>/g).length, 1);
   assert.equal(r.response.shouldEndSession, false);
 });

@@ -98,8 +98,8 @@ No cubre los chats web. El Echo no puede avisar por su cuenta; solo suena si es 
 - Escribe en cualquier app, pero nunca pulsa intro por sí mismo al escribir.
 - En Terminal, editores (VS Code incluido), Claude, ajustes y gestores de contraseñas pide "sí" antes de un clic o una tecla.
 - Atajos de teclado: "dime guarda el archivo", "dime abre la paleta de comandos". Actúan sobre la app que está al frente.
-- En espera: tras responder, Alfred mantiene la sesión abierta cerca de minuto y medio. Puede hablarle
-  enseguida o, ya en silencio, con "Alexa, ...". Mientras tanto, lo que diga a Alexa le llega a Alfred.
+- En espera: tras responder, Alfred mantiene la sesión abierta unos segundos más (una pausa de 10 s, el
+  máximo que admite Alexa, y "¿Sigue ahí?").
 - Estilo: cada 12 frases Claude resume cómo habla usted y lo guarda en `~/Ray/memoria.json` (campo `perfil`).
   El dictado no se usa. Alfred solo recibe texto: no oye el tono de voz.
 - Para salir: "apágate", "salte de alfred" o "desconéctate de alfred".

@@ -22,9 +22,9 @@ const VERBOS = {
   EscribirIntent: 'Escribe ',
 };
 const MAX_TURNOS = 6;
-// Segundos de silencio antes de repreguntar, para que la sesión siga abierta mientras trabajas.
-// Durante el silencio el micrófono está cerrado: se habla diciendo "Alexa, ...".
-const ESPERA_S = 90;
+// Alarga la espera antes de cerrar. Alexa no admite más de 10 s de silencio, ni sumando pausas seguidas:
+// si se pasa, rechaza toda la respuesta.
+const SILENCIO = '<break time="10s"/>';
 // Las confirmaciones cortas, con algo de sarcasmo.
 const LISTOS = ['Listo. De nada.', 'Listo. Qué difícil, casi sudo.', 'Listo, su majestad.',
   'Listo. Otra hazaña para mi currículum.', 'Listo. Sus dedos pueden seguir descansando.'];
@@ -58,16 +58,14 @@ function leerAgenda(eventos) {
 
 const SIN_MEMORIA = { preferencias: () => [], recientes: () => [], perfil: () => '', aprender() {}, anotar() {} };
 
-export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs = LIMITE_MS, esperaS = ESPERA_S, memoria = SIN_MEMORIA, atajoLocal = async () => null }) {
+export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs = LIMITE_MS, memoria = SIN_MEMORIA, atajoLocal = async () => null }) {
   const lentas = new Map(); // sessionId -> respuesta de Claude todavía en camino
 
   // Voces de Amazon Polly en español: Miguel, Lupe, Penelope, Mia, Enrique, Lucia, Conchita.
   const conVoz = (t) => (voz ? `<voice name="${voz}">${t}</voice>` : t);
-  // Alexa admite como mucho 10 s por pausa, así que se encadenan varias.
-  const silencio = '<break time="10s"/>'.repeat(Math.round(esperaS / 10));
   const decir = (h, texto) =>
     h.responseBuilder.speak(conVoz(paraVoz(texto === 'Listo.' ? alAzar(LISTOS) : texto)))
-      .reprompt(conVoz(`${silencio}¿Sigue ahí?`)).getResponse();
+      .reprompt(conVoz(`${SILENCIO}¿Sigue ahí?`)).getResponse();
   const tipo = (h) => Alexa.getRequestType(h.requestEnvelope);
   const esIntent = (h, ...nombres) =>
     tipo(h) === 'IntentRequest' && nombres.includes(Alexa.getIntentName(h.requestEnvelope));
@@ -279,7 +277,13 @@ export function crearSkill({ preguntar, mac, skillId, voz = 'Miguel', limiteMs =
   );
   const fin = manejador(
     (h) => tipo(h) === 'SessionEndedRequest',
-    (h) => { lentas.delete(sesion(h)); return h.responseBuilder.getResponse(); },
+    (h) => {
+      // Si Alexa rechazó una respuesta, aquí llega el motivo.
+      const { error } = h.requestEnvelope.request;
+      if (error) console.error(`Alexa cerró la sesión: ${error.type}: ${error.message}`);
+      lentas.delete(sesion(h));
+      return h.responseBuilder.getResponse();
+    },
   );
 
   const constructor = Alexa.SkillBuilders.custom()
